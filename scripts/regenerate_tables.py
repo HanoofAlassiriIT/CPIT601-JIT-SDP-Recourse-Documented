@@ -310,6 +310,12 @@ def build_primary_paired_coverage_table(
 # إعادة إنتاج المقارنة المزدوجة لجودة أفضل الاقتراحات القابلة للاستخدام.
 # Regenerate the paired quality comparison of the best usable candidates.
 
+# RQ2 - Step 01: بداية تحليل السؤال البحثي الثاني.
+# تجهيز نتائج السجلات والاقتراحات المجمدة للمقارنة بين الطريقتين.
+# RQ2 - Step 01: Start the recourse quality analysis.
+# Prepare frozen commit-level and candidate-level results for both methods.
+# Next: RQ2 - Step 02 in this file -> prepare_quality_commit_table()
+
 def build_primary_paired_quality_table(
     r_root,
 ):
@@ -357,6 +363,11 @@ def build_primary_paired_quality_table(
 
     # تجهيز نتائج أفضل اقتراح قابل للاستخدام لكل سجل من النتائج المجمدة.
     # Prepare the best usable candidate results for each commit from frozen data.
+
+    # RQ2 - Step 02: اختيار أفضل اقتراح قابل للاستخدام لكل سجل حسب الترتيب الموحد.
+    # RQ2 - Step 02: Select the best usable candidate for each commit using the common ranking.
+    # Next: Return to build_primary_paired_quality_table()
+    # Then: src/cpit601_recourse/statistics.py -> build_both_success_quality_pairs()
 
     def prepare_quality_commit_table(
         commit_path,
