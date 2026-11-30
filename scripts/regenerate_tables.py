@@ -7,6 +7,10 @@ import pandas as pd
 # إعادة إنتاج جدول النتائج الرئيسي من نتائج السجلات المجمدة.
 # Regenerate the main results table from frozen commit-level results.
 
+# RQ1 and RQ3: إعادة إنتاج نتائج التغطية الأساسية ونتائج DiCE-All الثانوية.
+# RQ1 and RQ3: Regenerate primary coverage and secondary DiCE-All results.
+# Output: main_results.csv through write_regenerated_tables()
+
 def build_main_results_table(
     r_root,
 ):
@@ -539,6 +543,12 @@ def build_primary_paired_quality_table(
 # تحليل تغير نجاح السجلات عند الانتقال من Strict إلى Extended وفحص دور ent في الاقتراحات المعادة.
 # Analyze commit success from Strict to Extended and check the role of ent in returned candidates.
 
+# RQ3 - Step 04: تحليل تغير حالة نجاح كل سجل عند توسيع قناع التدخل.
+# فحص وجود اقتراحات قابلة للاستخدام تغير خاصية ent أو لا تغيرها.
+# RQ3 - Step 04: Analyze changes in commit success after expanding the mask.
+# Check usable candidates with and without changes to ent.
+# Next: Return to build_strict_to_extended_tables() for RQ3 - Step 05.
+
 def _build_strict_to_extended_transition(
     strict_commit_path,
     extended_commit_path,
@@ -616,6 +626,12 @@ def _build_strict_to_extended_transition(
 
     # تحديد السجلات التي لها اقتراح قابل للاستخدام واحد على الأقل يغير ent.
     # Find commits with at least one usable candidate that changes ent.
+
+    # RQ3 - Step 04A: تحديد السجلات التي تحتوي على اقتراحات قابلة للاستخدام تغير ent.
+    # التمييز بينها وبين السجلات التي تحتوي على اقتراحات لا تغير ent.
+    # RQ3 - Step 04A: Identify commits with usable candidates that change ent.
+    # Also identify commits with usable candidates that do not change ent.
+    # Next: Analyze the extended_only commit transitions in this function.
 
     ent_by_commit = usable.groupby(
         "commit_id"
@@ -801,6 +817,12 @@ def _build_strict_to_extended_transition(
 # إعادة إنتاج جداول الانتقال والملخصات من Strict إلى Extended لكل طريقة ومشروع.
 # Regenerate Strict-to-Extended transition and summary tables for each method and project.
 
+# RQ3 - Step 03: بداية تحليل أثر توسيع قناع التدخل من Strict إلى Extended.
+# قراءة النتائج المجمدة لكل طريقة ومشروع.
+# RQ3 - Step 03: Start the analysis of expanding the intervention mask.
+# Read frozen Strict and Extended results for each method and project.
+# Next: RQ3 - Step 04 in this file -> _build_strict_to_extended_transition()
+
 def build_strict_to_extended_tables(
     r_root,
 ):
@@ -936,6 +958,12 @@ def build_strict_to_extended_tables(
 
         # إضافة ملخص للمشروع والطريقة وأعداد السجلات ونسب التغطية.
         # Add a summary of the project, method, commit counts, and coverage rates.
+
+        # RQ3 - Step 05: تلخيص التغطية وفرق التغطية وحالات الانتقال لكل طريقة ومشروع.
+        # تسجيل حالات النجاح الإضافية المرتبطة بالاقتراحات التي تغير ent أو لا تغيرها.
+        # RQ3 - Step 05: Summarize coverage, coverage differences, and commit transitions.
+        # Record gained commits with usable candidates with or without ent changes.
+        # Next: write_regenerated_tables() in this file.
 
         summary_rows.append(
             {
@@ -1155,10 +1183,18 @@ def write_regenerated_tables(
         "primary_paired_quality.csv":
             paired_quality,
 
+        # RQ3 - Step 06: تحديد ملخص المقارنة بين Strict وExtended لحفظه.
+        # RQ3 - Step 06: Select the Strict-to-Extended summary for export.
+        # Output: strict_to_extended_summary.csv
+        # Manuscript: Secondary configuration results.
+        
         "strict_to_extended_summary.csv":
             extended_summary,
     }
 
+    # RQ3 - Step 06A: إضافة جداول انتقال حالات النجاح لكل مشروع وطريقة.
+    # RQ3 - Step 06A: Add the commit transition tables for each project and method.
+    
     outputs.update(
         transition_tables
     )
