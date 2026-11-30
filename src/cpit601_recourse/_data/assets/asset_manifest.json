@@ -14,7 +14,6 @@
     "path": "configs/final_config.json"
   },
   "public_redistribution_approved": false,
-  "public_redistribution_status": "NOT_APPROVED_RIGHTS_UNVERIFIED",
   "public_release_instruction": "Exclude data-derived package assets from public redistribution until the source dataset redistribution rights are independently verified.",
   "scientific_settings_source": "configs/final_config.json",
   "w5_rights_decision": "No explicit local evidence was found that authorizes public redistribution of the OpenStack/Qt-derived package assets."
