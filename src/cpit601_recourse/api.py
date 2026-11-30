@@ -55,7 +55,6 @@ def run_recourse(
         Zero-based position used only for the frozen DiCE seed rule.
     dice_explainer
         Required explicitly when method="DiCE".
-        No hidden checkpoint path is used.
     """
 
     # التأكد من أن السجل الأصلي عبارة عن DataFrame يحتوي على صف واحد فقط.
