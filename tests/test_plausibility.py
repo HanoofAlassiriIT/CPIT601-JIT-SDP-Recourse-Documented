@@ -21,7 +21,7 @@ EXPECTED_THRESHOLDS = {
 }
 
 # اختبار إعدادات المعقولية التجريبية المجمدة في مشروعي OpenStack وQt.
-# Test the frozen empirical plausibility settings for OpenStack and Qt.
+# Rights-unverified data-derived assets
 
 @pytest.mark.parametrize(
     "project",
