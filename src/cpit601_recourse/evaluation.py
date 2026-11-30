@@ -1397,10 +1397,9 @@ def evaluate_counterfactual_set(
                     ]
                 ),
 
-                # تسجيل زمن التنفيذ وعدد المرشحين والبذرة العشوائية لأغراض التشخيص.
-                # Record runtime, candidate count, and random seed for analysis.
+                # تسجيل عدد المرشحين والبذرة العشوائية لأغراض التشخيص.
+                # Record the candidate count and random seed for analysis.
                 
-                "runtime_seconds": runtime_seconds,
                 "candidate_count": candidate_count,
                 "seed": seed,
             }
@@ -1556,7 +1555,10 @@ def evaluate_counterfactual_set(
                 "best_plausibility_ratio": best_plausibility_ratio,
                 "best_robust_l1": best_robust_l1,
                 "best_defect_probability": best_defect_probability,
-                "runtime_seconds": runtime_seconds,
+
+                # تسجيل عدد المرشحين والبذرة العشوائية ضمن ملخص السجل.
+                # Record the candidate count and random seed in the commit summary.
+
                 "candidate_count": candidate_count,
                 "seed": seed,
             }
