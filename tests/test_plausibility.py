@@ -30,7 +30,7 @@ EXPECTED_THRESHOLDS = {
         "Qt",
     ],
 )
-def test_frozen_plausibility_context(project):
+def test_plausibility_context(project):
 
     # تحميل الأصول والإعدادات اللازمة لحساب المعقولية التجريبية.
     # Load the assets and settings needed to calculate empirical plausibility.
