@@ -19,6 +19,11 @@ from .predictor import predict_defect_probability
 from .predictor import predict_labels
 
 
+# توليد اقتراحات مضادة للواقع باستخدام سجلات نظيفة حقيقية وقريبة من السجل الأصلي.
+# يسمح بتغيير خصائص محددة فقط وفق قيود التدخل المعتمدة.
+# Generate counterfactual candidates using nearby real clean commits.
+# Allow changes only to features permitted by the intervention mask.
+
 def generate_clean_anchor_cfs(
     query,
     project: str,
@@ -34,8 +39,16 @@ def generate_clean_anchor_cfs(
     exposed as tunable runtime parameters.
     """
 
+    # تسجيل وقت بداية عملية التوليد لحساب زمن التنفيذ لاحقًا.
+    # Record the start time to measure the generation runtime later.
+    
     start_time = time.perf_counter()
 
+    # تحميل الإعدادات النهائية واستخراج إعدادات الخوارزمية المقترحة.
+    # التأكد من أن إعدادات التوليد مخزنة في قاموس.
+    # Load the final settings and get the proposed generator settings.
+    # Check that the generator settings are stored in a dictionary.
+    
     config = load_final_config()
 
     generator_config = config.get(
@@ -50,6 +63,11 @@ def generate_clean_anchor_cfs(
             "FINAL_CONFIG generator section is invalid."
         )
 
+    # تحديد معايير ترتيب الاقتراحات حسب الأولوية المعتمدة في البحث.
+    # عدد الخصائص المتغيرة، ثم PR، ثم Robust L1، ثم احتمالية العيوب.
+    # Define the candidate ranking criteria in their fixed order.
+    # Number of changes, PR, robust L1, and defect probability.
+    
     expected_ranking = [
         "n_changed_features",
         "plausibility_ratio",
@@ -57,6 +75,9 @@ def generate_clean_anchor_cfs(
         "defect_probability",
     ]
 
+    # التأكد من أن مصدر السجلات المرجعية هو بيانات Development النظيفة الحقيقية فقط.
+    # Check that the anchor pool contains only real clean Development commits.
+    
     if generator_config.get(
         "anchor_pool"
     ) != "real_clean_Development_commits":
@@ -64,6 +85,11 @@ def generate_clean_anchor_cfs(
             "Frozen Proposed anchor-pool configuration changed."
         )
 
+    # التأكد من استخدام جميع الخصائص التنبؤية عند البحث عن أقرب السجلات النظيفة.
+    # لا يقتصر البحث عن الجيران على الخصائص المسموح بتغييرها.
+    # Check that anchor retrieval uses all prediction features.
+    # Do not limit the neighbor search to the allowed features.
+    
     if generator_config.get(
         "anchor_retrieval_space"
     ) != "full_predictor_feature_space":
@@ -71,6 +97,11 @@ def generate_clean_anchor_cfs(
             "Frozen Proposed anchor-retrieval space changed."
         )
 
+    # التحقق من تطابق معايير الترتيب وأولوياتها مع الإعدادات العلمية المعتمدة.
+    # يجب ترتيب الاقتراحات تصاعديًا حسب كل معيار بالترتيب المحدد.
+    # Check that the ranking criteria and their order match the final settings.
+    # Sort candidates from lowest to highest using the fixed order.
+    
     ranking = generator_config.get(
         "ranking"
     )
@@ -87,6 +118,9 @@ def generate_clean_anchor_cfs(
             "Frozen Proposed ranking direction changed."
         )
 
+    # تحميل عدد السجلات المرجعية والحد الأقصى للتغييرات وعدد الاقتراحات النهائية.
+    # Load the number of anchors, maximum feature changes, and number of returned candidates.
+    
     n_anchors = int(
         generator_config[
             "n_anchors"
@@ -105,6 +139,11 @@ def generate_clean_anchor_cfs(
         ]
     )
 
+    # إيقاف التنفيذ إذا اختلفت أي قيمة عن الإعدادات العلمية المعتمدة.
+    # استخدام 20 سجلًا مرجعيًا وتغيير 3 خصائص كحد أقصى وإرجاع 3 اقتراحات كحد أقصى.
+    # Stop if any value is different from the final research settings.
+    # Use 20 anchors, allow up to 3 changes, and return up to 3 candidates.
+    
     if n_anchors != 20:
         raise RuntimeError(
             "Frozen Proposed n_anchors changed."
@@ -120,6 +159,9 @@ def generate_clean_anchor_cfs(
             "Frozen Proposed top_k changed."
         )
 
+    # تحميل جميع الخصائص التنبؤية وتحديد الخصائص المسموح بتغييرها حسب قناع التدخل.
+    # Load all prediction features and find the features allowed by the intervention mask.
+    
     feature_order = get_feature_order(
         project
     )
@@ -129,6 +171,9 @@ def generate_clean_anchor_cfs(
         configuration,
     )
 
+    # التأكد من أن السجل الأصلي عبارة عن DataFrame يحتوي على صف واحد فقط.
+    # Check that the original commit is a DataFrame with exactly one row.
+    
     if not isinstance(
         query,
         pd.DataFrame,
@@ -148,6 +193,9 @@ def generate_clean_anchor_cfs(
         if feature not in query.columns
     ]
 
+    # تحديد الخصائص التنبؤية المفقودة وإيقاف التنفيذ إذا كانت البيانات غير مكتملة.
+    # Find missing prediction features and stop if the input data is incomplete.
+    
     if missing_query_features:
         raise ValueError(
             "query is missing predictor features: "
@@ -156,6 +204,9 @@ def generate_clean_anchor_cfs(
             )
         )
 
+    # إنشاء نسخة من الخصائص التنبؤية بالترتيب المعتمد والتحقق من صحة قيمها.
+    # Copy the prediction features in their fixed order and check their values.
+    
     query_features = (
         query[
             feature_order
@@ -168,10 +219,16 @@ def generate_clean_anchor_cfs(
         query_features,
     )
 
+    # استخراج الصف الوحيد للسجل الأصلي لاستخدامه عند إنشاء الاقتراحات.
+    # Get the original commit row to use when creating candidates.
+    
     query_row = query_features.iloc[
         0
     ]
 
+    # تحميل البيانات النظيفة الحقيقية وأدوات المعقولية المحفوظة للمشروع.
+    # Load the real clean data and saved plausibility tools for the project.
+    
     context = load_plausibility_context(
         project
     )
@@ -188,6 +245,9 @@ def generate_clean_anchor_cfs(
         "nn_model"
     ]
 
+    # التأكد من تطابق خصائص السجلات النظيفة وترتيبها مع خصائص نموذج التنبؤ.
+    # Check that the clean data has the same features and order as the prediction model.
+    
     if list(
         X_clean.columns
     ) != feature_order:
@@ -195,10 +255,20 @@ def generate_clean_anchor_cfs(
             "Frozen clean Development reference schema mismatch."
         )
 
+    # تحويل جميع خصائص السجل الأصلي باستخدام RobustScaler المدرب مسبقًا.
+    # Scale all original commit features using the previously fitted RobustScaler.
+    
     query_scaled = scaler.transform(
         query_features
     )
 
+    # البحث عن أقرب 20 سجلًا نظيفًا حقيقيًا باستخدام المسافة الإقليدية.
+    # إذا كان عدد السجلات المتاحة أقل من 20، يتم استخدام العدد المتاح.
+    # الاحتفاظ بمواقع السجلات المرجعية دون الحاجة إلى المسافات.
+    # Find the 20 nearest real clean commits using Euclidean distance.
+    # Use fewer anchors if fewer than 20 clean commits are available.
+    # Keep the neighbor indices without keeping the distances.
+    
     _, indices = nn_model.kneighbors(
         query_scaled,
         n_neighbors=min(
@@ -207,6 +277,9 @@ def generate_clean_anchor_cfs(
         ),
     )
 
+    # استخراج مواقع السجلات النظيفة القريبة وتسجيل عدد السجلات التي سيتم فحصها.
+    # Get the nearest anchor indices and count the anchors to be examined.
+    
     anchor_indices = indices[
         0
     ]
@@ -215,8 +288,16 @@ def generate_clean_anchor_cfs(
         anchor_indices
     )
 
+    # إنشاء قائمة لتخزين المرشحين ومعلومات السجلات المرجعية المستخدمة في توليدهم.
+    # Create a list to store candidates and information about their source anchors.
+    
     candidate_records = []
 
+    # المرور على السجلات المرجعية حسب ترتيب قربها من السجل الأصلي.
+    # استخراج قيم كل سجل مرجعي ومعرف Commit الخاص به.
+    # Go through the anchors in order of distance from the original commit.
+    # Get each anchor's feature values and commit ID.
+    
     for anchor_rank, anchor_idx in enumerate(
         anchor_indices,
         start=1,
@@ -229,6 +310,11 @@ def generate_clean_anchor_cfs(
             anchor_idx
         ]
 
+        # اختيار الخصائص المسموح بتغييرها والتي تختلف قيمها بين السجل الأصلي والمرجع.
+        # استخدام سماحية نسبية 1e-6 وسماحية مطلقة 1e-8 عند مقارنة القيم.
+        # Find allowed features with different values in the original commit and the anchor.
+        # Compare values using a relative tolerance of 1e-6 and an absolute tolerance of 1e-8.
+        
         differing_allowed = [
             feature
             for feature in allowed_features
@@ -249,6 +335,11 @@ def generate_clean_anchor_cfs(
             )
         ]
 
+        # تحديد أكبر عدد من الخصائص التي يمكن تغييرها من السجل المرجعي الحالي.
+        # يجب ألا يتجاوز عدد الخصائص المختلفة المسموح بها أو الحد الأقصى 3.
+        # Find the maximum number of features that can change using the current anchor.
+        # Do not exceed the number of different allowed features or the limit of 3.
+        
         maximum_subset_size = min(
             max_changes,
             len(
@@ -256,16 +347,34 @@ def generate_clean_anchor_cfs(
             ),
         )
 
+        # تجربة تغيير خاصية واحدة ثم خاصيتين ثم ثلاث خصائص حسب عدد الخصائص المتاحة.
+        # Try changing one, two, and then three features, depending on the available features.
+        
         for subset_size in range(
             1,
             maximum_subset_size + 1,
         ):
+
+            # إنشاء جميع التركيبات الممكنة من الخصائص المختلفة والمسموح بتغييرها.
+            # لا يتكرر اسم الخاصية داخل التركيبة الواحدة.
+            # Create all possible combinations of different allowed features.
+            # Each feature appears only once in a combination.
+            
             for changed_features in combinations(
                 differing_allowed,
                 subset_size,
             ):
+
+                # إنشاء مرشح جديد من نسخة السجل الأصلي للحفاظ على جميع القيم غير المستهدفة.
+                # Create a new candidate from a copy of the original commit to keep all other values unchanged.
+                
                 candidate = query_row.copy()
 
+                # استبدال قيم الخصائص المحددة بقيمها من السجل المرجعي النظيف الحالي.
+                # ترك جميع الخصائص الأخرى دون تغيير.
+                # Replace the selected feature values with values from the current clean anchor.
+                # Keep all other features unchanged.
+                
                 for feature in changed_features:
                     candidate[
                         feature
@@ -273,6 +382,9 @@ def generate_clean_anchor_cfs(
                         feature
                     ]
 
+                # تخزين المرشح الناتج وترتيب السجل المرجعي ومعرفه والخصائص التي تم تغييرها.
+                # Store the generated candidate, anchor rank, anchor commit ID, and changed features.
+                
                 candidate_records.append(
                     {
                         "anchor_rank": anchor_rank,
@@ -282,16 +394,27 @@ def generate_clean_anchor_cfs(
                     }
                 )
 
+    # حساب العدد الإجمالي لجميع المرشحين الناتجين من السجلات المرجعية قبل التقييم.
+    # Count all candidates generated from the anchors before evaluation.
+    
     n_candidates_generated = len(
         candidate_records
     )
 
+    # التعامل مع حالة عدم توليد أي مرشح من السجلات المرجعية.
+    # Handle the case where no candidates are generated from the anchors.
+    
     if n_candidates_generated == 0:
         runtime_seconds = (
             time.perf_counter()
             - start_time
         )
 
+        # إرجاع جدول اقتراحات فارغ ومعلومات تشخيصية بأعداد المرشحين تساوي صفرًا.
+        # تسجيل عدد السجلات المرجعية التي تم فحصها وزمن التنفيذ.
+        # Return an empty candidate table and zero candidate counts.
+        # Record the number of examined anchors and the generation runtime.
+        
         return {
             "counterfactuals": pd.DataFrame(),
             "diagnostics": {
@@ -310,6 +433,11 @@ def generate_clean_anchor_cfs(
             },
         }
 
+    # تجميع جميع المرشحين في DataFrame وترتيب خصائصهم حسب ترتيب نموذج التنبؤ.
+    # إعادة ترقيم الصفوف لتسهيل ربط كل مرشح بنتائج تقييمه.
+    # Collect all candidates in a DataFrame and use the fixed prediction feature order.
+    # Reset the row index to link each candidate with its evaluation results.
+    
     candidates = pd.DataFrame(
         [
             record[
@@ -328,12 +456,20 @@ def generate_clean_anchor_cfs(
         )
     )
 
+    # حساب عدد المرشحين المختلفين لأغراض التشخيص فقط.
+    # لا يتم حذف المرشحين المكررين من مجموعة المرشحين المستخدمة في التقييم.
+    # Count unique candidates for analysis only.
+    # Do not remove duplicate candidates from the evaluation data.
+    
     n_unique_candidates = int(
         len(
             candidates.drop_duplicates()
         )
     )
 
+    # التنبؤ بتصنيف جميع المرشحين باستخدام نموذج Random Forest الثابت.
+    # Predict the class of all candidates using the fixed Random Forest model.
+    
     predictions = np.asarray(
         predict_labels(
             project,
@@ -342,6 +478,9 @@ def generate_clean_anchor_cfs(
         dtype=int,
     )
 
+    # حساب احتمالية تصنيف كل مرشح ضمن فئة DEFECTIVE لاستخدامها في الترتيب.
+    # Calculate each candidate's DEFECTIVE probability for ranking.
+    
     defect_probabilities = np.asarray(
         predict_defect_probability(
             project,
@@ -350,10 +489,16 @@ def generate_clean_anchor_cfs(
         dtype=float,
     )
 
+    # اعتبار المرشح صالحًا تنبؤيًا إذا صنفه النموذج ضمن فئة CLEAN التي تساوي 0.
+    # A candidate is prediction-valid if the model predicts the CLEAN class, which is 0.
+    
     valid = (
         predictions == 0
     )
 
+    # حساب متوسط المسافات الإقليدية بين كل مرشح وأقرب 5 سجلات نظيفة حقيقية.
+    # Calculate the mean Euclidean distance from each candidate to its 5 nearest real clean commits.
+    
     knn_distances = np.asarray(
         mean_knn_distance(
             project,
@@ -362,6 +507,9 @@ def generate_clean_anchor_cfs(
         dtype=float,
     )
 
+    # حساب نسبة المعقولية لكل مرشح باستخدام متوسط مسافات الجيران وعتبة المشروع.
+    # Calculate the plausibility ratio of each candidate using its mean neighbor distance and project threshold.
+    
     plausibility_ratios = np.asarray(
         plausibility_ratio(
             project,
@@ -370,6 +518,9 @@ def generate_clean_anchor_cfs(
         dtype=float,
     )
 
+    # تحديد المرشحين الذين يحققون شرط المعقولية التجريبية PR <= 1.
+    # Find candidates that meet the empirical plausibility rule PR <= 1.
+    
     plausible = np.asarray(
         is_empirically_plausible(
             project,
@@ -378,12 +529,20 @@ def generate_clean_anchor_cfs(
         dtype=bool,
     )
 
+    # قبول المرشح مبدئيًا إذا كان تصنيفه المتوقع CLEAN ويحقق شرط المعقولية التجريبية.
+    # يتم فحص جميع شروط قابلية الاستخدام لاحقًا بواسطة المقيّم الموحد.
+    # Accept a candidate at this stage if its predicted class is CLEAN and it is empirically plausible.
+    # The unified evaluator checks all usability rules later.
+    
     accepted = (
         valid
         &
         plausible
     )
 
+    # تكرار السجل الأصلي بعدد المرشحين الناتجين حتى تتم مقارنته بكل مرشح على حدة.
+    # Repeat the original commit once for each generated candidate for row-by-row comparison.
+    
     repeated_query = pd.concat(
         [
             query_features.reset_index(
@@ -394,6 +553,9 @@ def generate_clean_anchor_cfs(
         ignore_index=True,
     )
 
+    # حساب مسافة Robust L1 بين السجل الأصلي وكل مرشح بعد تحويل مقاييس الخصائص.
+    # Calculate the robust L1 distance between the original commit and each candidate after scaling.
+    
     robust_l1_all = np.asarray(
         robust_l1_distance(
             project,
@@ -403,12 +565,18 @@ def generate_clean_anchor_cfs(
         dtype=float,
     )
 
+    # إنشاء قائمة لتخزين نتائج المرشحين المقبولين وتحديد مواقعهم.
+    # Create a list for accepted candidate results and find their row positions.
+    
     evaluated = []
 
     accepted_indices = np.where(
         accepted
     )[0]
 
+    # المرور على المرشحين المقبولين فقط واستخراج معلومات توليدهم وخصائصهم.
+    # Go through accepted candidates only and get their generation details and feature values.
+    
     for candidate_index in accepted_indices:
         record = candidate_records[
             candidate_index
@@ -422,6 +590,11 @@ def generate_clean_anchor_cfs(
             candidate_index
         ]
 
+        # إنشاء وصف نصي يوضح اسم كل خاصية متغيرة وقيمتها قبل التغيير وبعده.
+        # عرض القيم بأربع منازل عشرية لتسهيل قراءة النتائج.
+        # Create a text description of each changed feature and its old and new values.
+        # Display values with four decimal places to make the results easy to read.
+        
         changes_text = " | ".join(
             [
                 (
@@ -434,6 +607,11 @@ def generate_clean_anchor_cfs(
             ]
         )
 
+        # تخزين معلومات السجل المرجعي والخصائص المتغيرة ومقاييس الجودة لكل مرشح مقبول.
+        # الاحتفاظ بنسخة من قيم المرشح لاستخدامها في التقييم الموحد لاحقًا.
+        # Store the anchor details, changed features, and quality metrics of each accepted candidate.
+        # Keep a copy of the candidate values for unified evaluation later.
+        
         evaluated.append(
             {
                 "anchor_rank": record[
@@ -473,11 +651,17 @@ def generate_clean_anchor_cfs(
             }
         )
 
+    # إنشاء جدول اقتراحات فارغ إذا لم يجتز أي مرشح شروط القبول الأولية.
+    # Create an empty counterfactual table if no candidate passes the initial checks.
+    
     if len(
         evaluated
     ) == 0:
         counterfactuals = pd.DataFrame()
 
+    # تحويل المرشحين المقبولين إلى جدول وترتيبهم تصاعديًا حسب معايير الجودة الأربعة.
+    # Convert accepted candidates into a table and rank them from lowest to highest using the four quality criteria.
+    
     else:
         counterfactuals = (
             pd.DataFrame(
@@ -495,6 +679,10 @@ def generate_clean_anchor_cfs(
             .reset_index(
                 drop=True
             )
+
+            # الاحتفاظ بأفضل 3 مرشحين كحد أقصى بعد الترتيب.
+            # Keep up to the top 3 candidates after ranking.
+            
             .head(
                 top_k
             )
@@ -503,11 +691,17 @@ def generate_clean_anchor_cfs(
             )
         )
 
+    # حساب الزمن المستغرق في عملية توليد المرشحين وتقييمهم وترتيبهم.
+    # Calculate the time spent generating, evaluating, and ranking candidates.
+    
     runtime_seconds = (
         time.perf_counter()
         - start_time
     )
 
+    # تسجيل أعداد السجلات المرجعية والمرشحين في مراحل التوليد والتقييم المختلفة.
+    # Record anchor and candidate counts at different stages of generation and evaluation.
+    
     diagnostics = {
         "n_anchors_examined": int(
             n_anchors_examined
@@ -537,6 +731,9 @@ def generate_clean_anchor_cfs(
         ),
     }
 
+    # إرجاع أفضل الاقتراحات الناتجة والمعلومات التشخيصية لاستخدامها في المراحل التالية.
+    # Return the best generated candidates and diagnostic information for the next stages.
+    
     return {
         "counterfactuals": counterfactuals,
         "diagnostics": diagnostics,
