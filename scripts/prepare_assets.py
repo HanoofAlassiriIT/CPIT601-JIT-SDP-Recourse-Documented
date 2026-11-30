@@ -20,10 +20,15 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.neighbors import NearestNeighbors
 from sklearn.preprocessing import RobustScaler
 
+# تحديد المجلد الرئيسي للمشروع انطلاقًا من موقع هذا الملف.
+# Resolve the project root directory relative to this script.
 
 PROJECT_ROOT = Path(
     __file__
 ).resolve().parents[1]
+
+# تحديد مسار ملف الإعدادات المرجعية لإعادة بناء الأصول التجريبية.
+# Locate the reference specification for reconstructing the experimental assets.
 
 SPEC_PATH = (
     PROJECT_ROOT
@@ -34,20 +39,30 @@ SPEC_PATH = (
 )
 # حساب بصمة SHA-256 للبيانات الخام للتحقق من مطابقتها للنسخة المرجعية.
 # Compute the SHA-256 digest of the raw data to verify its match with the reference version.
+
 def sha256_bytes(
     data: bytes,
 ) -> str:
     return hashlib.sha256(
         data
     ).hexdigest()
+    
 # تحميل إعدادات إعادة البناء والتحقق من تفعيل شرط التكافؤ العلمي.
 # Load the reconstruction specification and verify that scientific parity is required.
+
 def load_reconstruction_spec() -> dict:
+    
+        # إيقاف التنفيذ إذا كان ملف إعدادات إعادة البناء غير موجود.
+    # Stop execution if the reconstruction specification is missing.
+    
     if not SPEC_PATH.exists():
         raise FileNotFoundError(
             f"Missing reconstruction specification: {SPEC_PATH}"
         )
 
+    # قراءة إعدادات JSON وتحويلها إلى قاموس Python.
+    # Read the JSON specification and deserialize it into a Python dictionary.
+    
     with SPEC_PATH.open(
         "r",
         encoding="utf-8",
@@ -55,6 +70,9 @@ def load_reconstruction_spec() -> dict:
         spec = json.load(
             stream
         )
+
+    # اشتراط التكافؤ العلمي مع التجربة المرجعية عند إعادة بناء الأصول.
+    # Require scientific parity with the reference experiment during asset reconstruction.
 
     if spec.get(
         "scientific_parity_required"
@@ -64,13 +82,19 @@ def load_reconstruction_spec() -> dict:
         )
 
     return spec
+    
 # قراءة بيانات المشروع من أرشيف محلي والتحقق من بصمة SHA-256 قبل تحويلها إلى DataFrame.
 # Read the project dataset from a local archive and verify its SHA-256 before parsing it into a DataFrame.
+
 def read_verified_project_csv(
     source_zip: Path,
     project: str,
     spec: dict,
 ) -> tuple[pd.DataFrame, str]:
+    
+    # استخراج إعدادات المشروع، بما فيها مسار ملف البيانات والبصمة المرجعية.
+    # Retrieve the project configuration, including the dataset path and expected digest.
+    
     project_spec = spec[
         "projects"
     ][
@@ -85,6 +109,9 @@ def read_verified_project_csv(
         "dataset_sha256"
     ]
 
+    # قراءة محتوى CSV الخام مباشرة من الأرشيف دون استخراج جميع ملفاته.
+    # Read the raw CSV bytes directly from the archive without extracting all its files.
+    
     with zipfile.ZipFile(
         source_zip,
         "r",
@@ -93,6 +120,9 @@ def read_verified_project_csv(
             member
         )
 
+    # حساب البصمة الفعلية ومقارنتها بالبصمة المرجعية وإيقاف التنفيذ عند الاختلاف.
+    # Compute the actual digest, compare it with the reference digest, and abort on mismatch.
+    
     actual_sha256 = sha256_bytes(
         raw_bytes
     )
@@ -102,6 +132,9 @@ def read_verified_project_csv(
             f"{project} source SHA256 mismatch. "
             f"Expected {expected_sha256}, got {actual_sha256}."
         )
+
+    # تحويل البيانات المتحقق منها إلى DataFrame والتأكد من عدم فراغها.
+    # Parse the verified dataset into a DataFrame and ensure it is not empty.
 
     frame = pd.read_csv(
         io.BytesIO(
@@ -120,6 +153,10 @@ def read_verified_project_csv(
 def validate_source_zip(
     source_zip: Path,
 ) -> None:
+    
+    # التحقق من وجود أرشيف البيانات المحلي قبل محاولة قراءته.
+    # Ensure that the local dataset archive exists before attempting to read it.
+    
     if not source_zip.exists():
         raise FileNotFoundError(
             f"Source ZIP not found: {source_zip}"
@@ -127,6 +164,9 @@ def validate_source_zip(
 
     spec = load_reconstruction_spec()
 
+    # التحقق من بيانات كل مشروع وعرض عدد الصفوف والأعمدة والبصمة المحسوبة.
+    # Validate each project's dataset and report its row count, column count, and computed digest.
+    
     for project in [
         "OpenStack",
         "Qt",
@@ -173,6 +213,10 @@ def read_verified_upstream_project_csv(
     project: str,
     spec: dict,
 ) -> tuple[pd.DataFrame, str]:
+    
+    # استخراج رابط البيانات المثبت والبصمة المرجعية للمشروع.
+    # Retrieve the pinned dataset URL and the expected digest for the project.
+    
     project_spec = spec[
         "projects"
     ][
@@ -187,6 +231,9 @@ def read_verified_upstream_project_csv(
         "dataset_sha256"
     ]
 
+    # إعداد طلب HTTP وتحميل محتوى البيانات الخام بمهلة اتصال مقدارها 60 ثانية.
+    # Prepare the HTTP request and retrieve the raw dataset using a 60-second timeout.
+    
     request = urllib.request.Request(
         url,
         headers={
@@ -199,7 +246,10 @@ def read_verified_upstream_project_csv(
         timeout=60,
     ) as response:
         raw_bytes = response.read()
-
+        
+    # التحقق من تطابق البيانات المحملة مع البصمة المرجعية قبل استخدامها.
+    # Verify that the downloaded dataset matches the reference digest before use.
+    
     actual_sha256 = sha256_bytes(
         raw_bytes
     )
@@ -210,6 +260,9 @@ def read_verified_upstream_project_csv(
             f"Expected {expected_sha256}, got {actual_sha256}."
         )
 
+    # تحويل البيانات المتحقق منها إلى DataFrame ورفض البيانات الفارغة.
+    # Parse the verified dataset into a DataFrame and reject empty datasets.
+    
     frame = pd.read_csv(
         io.BytesIO(
             raw_bytes
@@ -227,6 +280,10 @@ def read_verified_upstream_project_csv(
 # Validate the upstream OpenStack and Qt datasets and report the verification results.
 
 def validate_upstream_sources() -> None:
+
+    # تحميل الإعدادات المرجعية واستخراج إعدادات المشروع والإعدادات المشتركة بين المشروعين.
+    # Load the reference specification and retrieve project-specific and shared settings.
+
     spec = load_reconstruction_spec()
 
     for project in [
@@ -270,6 +327,8 @@ def validate_upstream_sources() -> None:
             ]
         )
 
+# إعادة بناء الأصول التجريبية للمشروع وفق الإعدادات المرجعية المعتمدة.
+# Reconstruct the project's experimental assets using the frozen reference settings.
 
 def reconstruct_project_bundle(
     source_zip: Path | None,
@@ -287,6 +346,9 @@ def reconstruct_project_bundle(
         "shared_settings"
     ]
 
+    # اختيار مصدر البيانات: المستودع الرسمي المثبت أو الأرشيف المحلي، مع التحقق من البصمة في الحالتين.
+    # Select the data source: the pinned upstream repository or a local archive, verifying the digest in both cases.
+    
     if source_zip is None:
         frame, _ = read_verified_upstream_project_csv(
             project=project,
@@ -299,6 +361,9 @@ def reconstruct_project_bundle(
             spec=spec,
         )
 
+    # حصر البيانات ضمن الفترة الزمنية المرجعية لكل مشروع وفق نطاق الدراسة في PyExplainer.
+    # Restrict the dataset to the reference time window for each project, following the PyExplainer study scope.
+    
     frame = frame[
         (
             frame["author_date"]
@@ -309,6 +374,11 @@ def reconstruct_project_bundle(
             <= project_spec["author_date_end"]
         )
     ].copy()
+
+    # إنشاء التصنيف الثنائي من عدد العيوب المرتبطة بالـCommit:
+    # القيمة 1 عند وجود عدد عيوب موجب، و0 بخلاف ذلك، وفق المعالجة المرجعية.
+    # Derive binary defect labels from the associated bug count:
+    # assign 1 when bugcount is positive and 0 otherwise, following the reference preprocessing.
 
     frame["defect"] = (
         frame["bugcount"] > 0
