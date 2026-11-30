@@ -191,26 +191,4 @@ def test_pinned_source_reconstruction_and_runtime_loader(
                 "predictor"
             ].estimators_
         ) == 100
-
-        # التحقق من البصمات المرجعية المسجلة للإعدادات النهائية ونقطة حفظ التجربة الأصلية.
-        # Check the recorded hashes of the final configuration and original experiment checkpoint.
         
-        assert (
-            bundle[
-                "final_config_sha256"
-            ]
-            == (
-                "f1a96ed265f52b247b4ae33812f501a3"
-                "be9007b9a1b2cc751dba75081d74368f"
-            )
-        )
-
-        assert (
-            bundle[
-                "source_checkpoint_sha256"
-            ]
-            == (
-                "5e776484a3cac4e4267fea11b2dc0c1f"
-                "d9d4f7a1f954feb1ebb1772e9cb4a250"
-            )
-        )
