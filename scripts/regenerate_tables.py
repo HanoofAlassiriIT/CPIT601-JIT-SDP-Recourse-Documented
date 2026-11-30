@@ -1128,6 +1128,11 @@ def write_regenerated_tables(
         "main_results.csv":
             main_results,
 
+        # RQ1 - Step 05: تحديد جدول نتائج التغطية المزدوجة لحفظه.
+        # RQ1 - Step 05: Select the paired coverage table for export.
+        # Output: primary_paired_coverage.csv
+        # Manuscript: Section 5.1 and Table 6 (coverage results).
+        
         "primary_paired_coverage.csv":
             paired_coverage,
 
