@@ -465,7 +465,8 @@ def summarize_paired_binary_outcome(
         ),
     }
 
-
+# تجهيز مقارنة مزدوجة لمقاييس أفضل اقتراح قابل للاستخدام في السجلات التي نجحت فيها الطريقتان.
+# Build paired quality results for commits where both methods found a usable candidate.
 
 def build_both_success_quality_pairs(
     proposed_commit_results,
@@ -475,9 +476,15 @@ def build_both_success_quality_pairs(
 ):
     """Build one paired best-CF quality row per both-success commit."""
 
+    # إنشاء نسخ من نتائج الطريقتين للحفاظ على الجداول الأصلية دون تعديل.
+    # Copy both result tables without changing the original data.
+    
     proposed = proposed_commit_results.copy()
     dice = dice_commit_results.copy()
 
+    # ربط مقاييس الجودة الأربعة بأسماء أعمدة أفضل اقتراح في نتائج المقيّم الموحد.
+    # Match the four quality metrics with the best-candidate columns from the unified evaluator.
+    
     metric_map = {
         "n_changed_features":
             "best_n_changes",
@@ -489,6 +496,9 @@ def build_both_success_quality_pairs(
             "best_defect_probability",
     }
 
+    # تحديد الأعمدة المطلوبة والتحقق من وجودها في نتائج الطريقتين.
+    # Define the required columns and check that both result tables contain them.
+    
     required_columns = {
         id_column,
         success_column,
@@ -509,6 +519,9 @@ def build_both_success_quality_pairs(
             "DiCE results are missing required quality columns."
         )
 
+    # تحويل معرفات السجلات في نتائج الطريقتين إلى نصوص لتسهيل المطابقة.
+    # Convert commit IDs in both result tables to strings for matching.
+    
     proposed[id_column] = proposed[
         id_column
     ].astype(
@@ -521,6 +534,9 @@ def build_both_success_quality_pairs(
         str
     )
 
+    # التأكد من ظهور كل سجل مرة واحدة فقط في نتائج كل طريقة.
+    # Check that each commit appears only once in each method's results.
+    
     if not proposed[
         id_column
     ].is_unique:
@@ -535,6 +551,9 @@ def build_both_success_quality_pairs(
             "DiCE commit IDs must be unique."
         )
 
+    # التأكد من أن الطريقتين تم تقييمهما على مجموعة السجلات نفسها.
+    # Check that both methods were evaluated on the same commits.
+    
     if set(
         proposed[id_column]
     ) != set(
@@ -544,6 +563,9 @@ def build_both_success_quality_pairs(
             "Paired methods must contain identical commit IDs."
         )
 
+    # اختيار معرف السجل ونتيجة النجاح ومقاييس الجودة المطلوبة من كل طريقة.
+    # Select the commit ID, success result, and required quality metrics from each method.
+    
     proposed_columns = [
         id_column,
         success_column,
@@ -556,6 +578,11 @@ def build_both_success_quality_pairs(
         *metric_map.values(),
     ]
 
+    # دمج نتائج الطريقتين حسب معرف السجل باستخدام علاقة واحد إلى واحد.
+    # إضافة لاحقة لاسم كل عمود لتمييز الطريقة التي ينتمي إليها.
+    # Join both result tables by commit ID using one-to-one matching.
+    # Add a suffix to each column to identify its method.
+    
     paired = proposed[
         proposed_columns
     ].merge(
@@ -572,6 +599,9 @@ def build_both_success_quality_pairs(
         sort=False,
     )
 
+    # اختيار السجلات التي وجدت فيها كلتا الطريقتين اقتراحًا قابلًا للاستخدام.
+    # Select only commits where both methods found a usable candidate.
+    
     both_success = paired[
         paired[
             f"{success_column}_proposed"
@@ -585,6 +615,9 @@ def build_both_success_quality_pairs(
         )
     ].copy()
 
+    # إنشاء جدول جديد للمقارنات المزدوجة وإضافة معرفات السجلات ذات النجاح المشترك.
+    # Create a new paired results table and add the IDs of both-success commits.
+    
     output = pd.DataFrame()
 
     output[
@@ -595,6 +628,9 @@ def build_both_success_quality_pairs(
         str
     )
 
+    # المرور على مقاييس الجودة الأربعة وتحديد اسم العمود المقابل لكل طريقة.
+    # Go through the four quality metrics and find the matching column for each method.
+    
     for output_metric, source_metric in metric_map.items():
         proposed_column = (
             f"{source_metric}_proposed"
@@ -604,6 +640,11 @@ def build_both_success_quality_pairs(
             f"{source_metric}_dice"
         )
 
+        # استخراج قيم مقياس الجودة لكلتا الطريقتين وتحويلها إلى أعداد.
+        # إيقاف التنفيذ إذا تعذر تحويل أي قيمة إلى عدد.
+        # Get the quality values for both methods and convert them to numbers.
+        # Raise an error if a value cannot be converted.
+        
         output[
             f"proposed_{output_metric}"
         ] = pd.to_numeric(
@@ -613,6 +654,9 @@ def build_both_success_quality_pairs(
             errors="raise",
         )
 
+        # حساب فرق مقياس الجودة لكل سجل بطرح قيمة DiCE من قيمة Proposed.
+        # Calculate the paired quality difference by subtracting DiCE from Proposed.
+        
         output[
             f"dice_{output_metric}"
         ] = pd.to_numeric(
@@ -633,11 +677,15 @@ def build_both_success_quality_pairs(
             ]
         )
 
+    # إرجاع جدول المقارنات المزدوجة بعد إعادة ترقيم صفوفه.
+    # Return the paired results table after resetting its row index.
+    
     return output.reset_index(
         drop=True
     )
 
-
+# حساب فترة ثقة 95% لوسيط الفروق المزدوجة باستخدام Bootstrap.
+# Calculate a 95% confidence interval for the median paired difference using bootstrap.
 
 def _paired_bootstrap_median_ci(
     differences,
@@ -647,6 +695,9 @@ def _paired_bootstrap_median_ci(
 ):
     """Paired-bootstrap CI for the median paired difference."""
 
+    # تحويل الفروق إلى مصفوفة عددية أحادية البعد والتحقق من عدم فراغها.
+    # Convert the differences to a numeric array and check that it is one-dimensional and non-empty.
+    
     values = np.asarray(
         differences,
         dtype=float,
@@ -657,11 +708,17 @@ def _paired_bootstrap_median_ci(
             "differences must be a non-empty one-dimensional array."
         )
 
+    # التأكد من أن عدد عينات Bootstrap أكبر من صفر.
+    # Check that the number of bootstrap samples is greater than zero.
+    
     if replicates <= 0:
         raise ValueError(
             "replicates must be positive."
         )
 
+    # إنشاء مولد عشوائي بالبذرة المحددة وتجهيز مصفوفة لتخزين الوسيط لكل عينة.
+    # Create a random generator using the given seed and prepare an array for sample medians.
+    
     rng = np.random.default_rng(
         seed
     )
@@ -671,6 +728,9 @@ def _paired_bootstrap_median_ci(
         dtype=float,
     )
 
+    # إنشاء عينات Bootstrap على دفعات لتقليل استهلاك الذاكرة.
+    # Create bootstrap samples in batches to reduce memory use.
+    
     completed = 0
 
     while completed < replicates:
@@ -679,6 +739,9 @@ def _paired_bootstrap_median_ci(
             replicates - completed,
         )
 
+        # اختيار مواقع الفروق عشوائيًا مع الإرجاع وبحجم يساوي حجم البيانات الأصلية.
+        # Randomly sample difference indices with replacement using the original sample size.
+        
         indices = rng.integers(
             0,
             len(values),
@@ -688,7 +751,14 @@ def _paired_bootstrap_median_ci(
             ),
         )
 
+        # حساب وسيط الفروق داخل كل عينة وتخزينه في مصفوفة النتائج.
+        # Calculate the median difference for each sample and store it in the result array.
+        
         medians[
+
+        # تحديث عدد عينات Bootstrap التي تم الانتهاء من حساب وسيطها.
+        # Update the number of completed bootstrap samples.
+        
             completed:completed + current_batch
         ] = np.median(
             values[
@@ -699,6 +769,9 @@ def _paired_bootstrap_median_ci(
 
         completed += current_batch
 
+    # استخدام المئينين 2.5 و97.5 لوسيط العينات للحصول على فترة ثقة 95%.
+    # Use the 2.5th and 97.5th percentiles of sample medians for a 95% confidence interval.
+    
     lower, upper = np.quantile(
         medians,
         [
@@ -707,18 +780,26 @@ def _paired_bootstrap_median_ci(
         ],
     )
 
+    # إرجاع الحد السفلي والحد العلوي لفترة الثقة كقيم عددية عشرية.
+    # Return the lower and upper confidence limits as float values.
+    
     return float(
         lower
     ), float(
         upper
     )
 
+# حساب حجم الأثر للمقارنات المزدوجة باستخدام الارتباط الرتبي الثنائي.
+# Calculate the effect size using matched-pairs rank-biserial correlation.
 
 def _matched_pairs_rank_biserial(
     differences,
 ):
     """Matched-pairs rank-biserial correlation."""
 
+    # تحويل الفروق إلى مصفوفة عددية واستبعاد الفروق التي تساوي صفرًا.
+    # Convert the differences to a numeric array and remove zero differences.
+    
     diff = np.asarray(
         differences,
         dtype=float,
@@ -728,9 +809,17 @@ def _matched_pairs_rank_biserial(
         diff != 0
     ]
 
+    # إرجاع حجم أثر يساوي صفرًا إذا كانت جميع الفروق تساوي صفرًا.
+    # Return an effect size of zero if all differences are zero.
+    
     if len(nonzero) == 0:
         return 0.0
 
+    # ترتيب القيم المطلقة للفروق غير الصفرية من الأصغر إلى الأكبر.
+    # إعطاء القيم المتساوية متوسط الرتب الخاصة بها.
+    # Rank the absolute non-zero differences from smallest to largest.
+    # Give tied values their average rank.
+    
     ranks = (
         pd.Series(
             np.abs(
@@ -743,6 +832,9 @@ def _matched_pairs_rank_biserial(
         .to_numpy()
     )
 
+    # حساب مجموع رتب الفروق الموجبة ومجموع رتب الفروق السالبة كل على حدة.
+    # Calculate the rank sums for positive and negative differences separately.
+    
     positive_rank_sum = float(
         ranks[
             nonzero > 0
@@ -755,6 +847,9 @@ def _matched_pairs_rank_biserial(
         ].sum()
     )
 
+    # جمع الرتب الموجبة والسالبة والتأكد من أن المقام لا يساوي صفرًا.
+    # Add the positive and negative rank sums and check that the denominator is not zero.
+    
     denominator = (
         positive_rank_sum
         + negative_rank_sum
@@ -763,6 +858,10 @@ def _matched_pairs_rank_biserial(
     if denominator == 0:
         return 0.0
 
+    # حساب حجم الأثر بطرح مجموع الرتب السالبة من الموجبة والقسمة على مجموعهما.
+    # Calculate the effect size by subtracting the negative rank sum from the positive rank sum.
+    # Divide the result by the total rank sum.
+    
     return float(
         (
             positive_rank_sum
@@ -771,21 +870,32 @@ def _matched_pairs_rank_biserial(
         / denominator
     )
 
+# تصحيح القيم الاحتمالية لمجموعة الاختبارات باستخدام طريقة Holm.
+# Adjust a family of p-values using the Holm method.
 
 def _holm_adjust(
     p_values,
 ):
     """Holm-adjust one family of p-values."""
 
+    # تحويل القيم الاحتمالية إلى مصفوفة عددية عشرية.
+    # Convert the p-values to an array of float values.
+    
     p = np.asarray(
         p_values,
         dtype=float,
     )
 
+    # تحديد ترتيب القيم الاحتمالية من الأصغر إلى الأكبر مع الاحتفاظ بمواقعها الأصلية.
+    # Find the ascending order of p-values while keeping their original positions.
+    
     order = np.argsort(
         p
     )
 
+    # تجهيز مصفوفة للقيم المصححة وتهيئة أكبر قيمة مصححة سابقة بصفر.
+    # Prepare an array for adjusted p-values and set the previous maximum to zero.
+    
     adjusted_sorted = np.empty(
         len(p),
         dtype=float,
@@ -793,6 +903,9 @@ def _holm_adjust(
 
     running_max = 0.0
 
+    # المرور على القيم الاحتمالية المرتبة وحساب معامل التصحيح لكل قيمة.
+    # Go through the sorted p-values and calculate the adjustment multiplier for each value.
+    
     for rank_position, original_index in enumerate(
         order
     ):
@@ -801,6 +914,11 @@ def _holm_adjust(
             - rank_position
         )
 
+        # ضرب القيمة الاحتمالية في عدد الاختبارات المتبقية.
+        # تحديد القيمة المصححة الأولية بحد أقصى يساوي واحدًا.
+        # Multiply the p-value by the number of remaining tests.
+        # Limit the initial adjusted value to one.
+        
         candidate = min(
             1.0,
             multiplier
@@ -809,6 +927,9 @@ def _holm_adjust(
             ],
         )
 
+        # منع انخفاض القيمة المصححة عن أكبر قيمة مصححة سابقة.
+        # Ensure the adjusted p-value is not lower than the previous maximum.
+        
         running_max = max(
             running_max,
             candidate,
@@ -818,6 +939,9 @@ def _holm_adjust(
             rank_position
         ] = running_max
 
+    # إعادة القيم الاحتمالية المصححة إلى ترتيب الاختبارات الأصلي.
+    # Restore the adjusted p-values to the original test order.
+    
     adjusted = np.empty(
         len(p),
         dtype=float,
@@ -832,8 +956,15 @@ def _holm_adjust(
             rank_position
         ]
 
+    # إرجاع القيم الاحتمالية المصححة بطريقة Holm.
+    # Return the Holm-adjusted p-values.
+    
     return adjusted
 
+# إجراء التحليل الإحصائي المزدوج لمقاييس الجودة عبر المشاريع.
+# حساب الوسيط وفترة الثقة واختبار Wilcoxon وحجم الأثر وتصحيح Holm.
+# Perform paired statistical analysis of quality metrics across projects.
+# Calculate medians, confidence intervals, Wilcoxon tests, effect sizes, and Holm adjustments.
 
 def summarize_paired_quality(
     project_pairs,
@@ -842,8 +973,14 @@ def summarize_paired_quality(
 ):
     """Summarize the frozen paired quality family across projects."""
 
+    # استيراد اختبار Wilcoxon للمقارنة بين نتائج الجودة المزدوجة.
+    # Import the Wilcoxon test to compare paired quality results.
+    
     from scipy.stats import wilcoxon
 
+    # تحديد مقاييس الجودة الأربعة المعتمدة للإجابة عن السؤال البحثي الثاني.
+    # Define the four quality metrics used to answer the second research question.
+    
     metrics = [
         "n_changed_features",
         "plausibility_ratio",
@@ -851,10 +988,20 @@ def summarize_paired_quality(
         "defect_probability",
     ]
 
+    # إنشاء قائمة لتخزين نتائج التحليل الإحصائي لكل مقياس في كل مشروع.
+    # Create a list to store statistical results for each metric and project.
+    
     rows = []
 
+    # المرور على المشاريع وتحليل مقاييس الجودة الأربعة لكل مشروع.
+    # Go through each project and analyze its four quality metrics.
+    
     for project, paired_df in project_pairs.items():
         for metric in metrics:
+            
+            # استخراج قيم مقياس الجودة لكلتا الطريقتين وتحويلها إلى مصفوفتين عدديتين.
+            # Get the quality values for both methods and convert them to numeric arrays.
+            
             proposed = pd.to_numeric(
                 paired_df[
                     f"proposed_{metric}"
@@ -873,6 +1020,9 @@ def summarize_paired_quality(
                 dtype=float
             )
 
+            # التأكد من وجود مقارنات مزدوجة ومن تساوي عدد القيم في الطريقتين.
+            # Check that paired results exist and that both methods have the same number of values.
+            
             if len(proposed) == 0:
                 raise ValueError(
                     f"{project}: paired quality table is empty."
@@ -883,11 +1033,17 @@ def summarize_paired_quality(
                     f"{project}: paired quality lengths differ."
                 )
 
+            # حساب الفرق بين قيم الطريقتين لكل سجل بطرح DiCE من Proposed.
+            # Calculate the paired difference for each commit by subtracting DiCE from Proposed.
+            
             differences = (
                 proposed
                 - dice
             )
 
+            # إذا كانت جميع الفروق صفرًا، يتم تعيين إحصاء الاختبار إلى صفر والقيمة الاحتمالية إلى واحد.
+            # If all differences are zero, set the test statistic to zero and the p-value to one.
+            
             if np.all(
                 differences == 0
             ):
@@ -895,6 +1051,12 @@ def summarize_paired_quality(
                 p_value = 1.0
 
             else:
+                
+                # إجراء اختبار Wilcoxon ثنائي الطرف للمقارنة بين قيم الطريقتين المزدوجة.
+                # استبعاد الفروق الصفرية من الاختبار وعدم استخدام تصحيح الاستمرارية.
+                # Run a two-sided Wilcoxon test on the paired method values.
+                # Exclude zero differences and do not use continuity correction.
+                
                 result = wilcoxon(
                     proposed,
                     dice,
@@ -904,6 +1066,9 @@ def summarize_paired_quality(
                     method="auto",
                 )
 
+                # استخراج إحصاء اختبار Wilcoxon والقيمة الاحتمالية الناتجة.
+                # Get the Wilcoxon test statistic and its p-value.
+                
                 statistic = float(
                     result.statistic
                 )
@@ -912,6 +1077,9 @@ def summarize_paired_quality(
                     result.pvalue
                 )
 
+            # حساب الربيع الأول والثالث لفروق الجودة المزدوجة لتوضيح توزيعها.
+            # Calculate the first and third quartiles of the paired quality differences.
+            
             q25, q75 = np.quantile(
                 differences,
                 [
@@ -920,6 +1088,9 @@ def summarize_paired_quality(
                 ],
             )
 
+            # حساب فترة ثقة 95% لوسيط الفروق باستخدام Paired Bootstrap.
+            # Calculate a 95% confidence interval for the median difference using paired bootstrap.
+            
             ci_low, ci_high = (
                 _paired_bootstrap_median_ci(
                     differences,
@@ -928,8 +1099,14 @@ def summarize_paired_quality(
                 )
             )
 
+            # تسجيل نتائج التحليل الوصفي والإحصائي للمقياس الحالي في المشروع الحالي.
+            # Store the descriptive and statistical results for the current metric and project.
+            
             rows.append(
                 {
+                    # تسجيل اسم المشروع ومقياس الجودة وعدد المقارنات المزدوجة.
+                    # Record the project, quality metric, and number of paired comparisons.
+                    
                     "project":
                         project,
 
@@ -943,6 +1120,9 @@ def summarize_paired_quality(
                             )
                         ),
 
+                    # حساب وسيط المقياس لكل طريقة ووسيط الفروق المزدوجة بينهما.
+                    # Calculate each method's median and the median of paired differences.
+                    
                     "proposed_median":
                         float(
                             np.median(
@@ -964,6 +1144,9 @@ def summarize_paired_quality(
                             )
                         ),
 
+                    # تسجيل الربيعين وحدود فترة الثقة لوسيط الفروق المزدوجة.
+                    # Record the quartiles and confidence limits of the median paired difference.
+                    
                     "paired_difference_q25":
                         float(
                             q25
@@ -980,6 +1163,9 @@ def summarize_paired_quality(
                     "median_difference_ci95_high":
                         ci_high,
 
+                    # حساب عدد الفروق السالبة والصفرية والموجبة لتوضيح اتجاه المقارنة.
+                    # Count negative, zero, and positive differences to describe the comparison direction.
+                    
                     "n_negative":
                         int(
                             np.sum(
@@ -1001,6 +1187,9 @@ def summarize_paired_quality(
                             )
                         ),
 
+                    # تسجيل إحصاء Wilcoxon والقيمة الاحتمالية قبل التصحيح وحجم الأثر.
+                    # Record the Wilcoxon statistic, raw p-value, and effect size.
+                    
                     "wilcoxon_statistic":
                         statistic,
 
@@ -1014,10 +1203,16 @@ def summarize_paired_quality(
                 }
             )
 
+    # تحويل جميع نتائج التحليل إلى جدول واحد عبر المشاريع ومقاييس الجودة.
+    # Convert all analysis results into one table across projects and quality metrics.
+    
     results = pd.DataFrame(
         rows
     )
 
+    # تطبيق تصحيح Holm على مجموعة القيم الاحتمالية لجميع المشاريع ومقاييس الجودة.
+    # Apply the Holm adjustment to all p-values across projects and quality metrics.
+    
     results[
         "holm_p_quality_family"
     ] = _holm_adjust(
@@ -1028,6 +1223,9 @@ def summarize_paired_quality(
         )
     )
 
+    # تحديد النتائج الدالة إحصائيًا إذا كانت القيمة الاحتمالية المصححة أقل من 0.05.
+    # Mark results as statistically significant if the adjusted p-value is below 0.05.
+    
     results[
         "holm_significant_0_05"
     ] = (
@@ -1037,6 +1235,9 @@ def summarize_paired_quality(
         < 0.05
     )
 
+    # إرجاع جدول نتائج تحليل الجودة بعد تصحيح القيم الاحتمالية.
+    # Return the quality analysis table after adjusting the p-values.
+    
     return results
 
 
