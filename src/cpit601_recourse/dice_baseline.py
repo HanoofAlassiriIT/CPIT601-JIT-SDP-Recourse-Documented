@@ -13,6 +13,13 @@ from .evaluation import get_allowed_features
 # Generate counterfactuals using DiCE and the fixed research settings.
 # Use a specific random seed for each query to support reproducibility.
 
+# COMMON - Step 04B: توليد الاقتراحات باستخدام الطريقة المرجعية DiCE.
+# تستخدم Strict في المقارنة الأساسية وExtended وAll في المقارنات الثانوية.
+# COMMON - Step 04B: Generate candidates using the DiCE baseline.
+# Use Strict for the primary comparison and Extended and All for secondary comparisons.
+# Next: Return candidates to src/cpit601_recourse/api.py -> run_recourse()
+# Then: COMMON - Step 05 in src/cpit601_recourse/evaluation.py
+
 def generate_dice_counterfactuals(
     query,
     project: str,
