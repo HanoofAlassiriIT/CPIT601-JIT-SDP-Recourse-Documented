@@ -17,6 +17,14 @@ from .proposed import generate_clean_anchor_cfs
 # Run prediction, counterfactual generation, and evaluation for one commit.
 # Use the selected method and configuration, and return the results in a dictionary.
 
+# COMMON - Step 03: نقطة بداية تشغيل Recourse لسجل واحد.
+# التحقق من المدخلات والتنبؤ بالتصنيف واختيار طريقة توليد الاقتراحات.
+# COMMON - Step 03: Start the recourse process for one commit.
+# Validate input, predict its class, and select the generation method.
+# Next: COMMON - Step 04A or Step 04B.
+# Proposed: src/cpit601_recourse/proposed.py -> generate_clean_anchor_cfs()
+# DiCE: src/cpit601_recourse/dice_baseline.py -> generate_dice_counterfactuals()
+
 def run_recourse(
     query,
     project: str,
