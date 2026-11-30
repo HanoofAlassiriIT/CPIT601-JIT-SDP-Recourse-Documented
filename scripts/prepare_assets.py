@@ -386,39 +386,63 @@ def reconstruct_project_bundle(
         int
     )
 
+    # تحويل تاريخ الـCommit من Unix Timestamp بالثواني إلى صيغة تاريخ ووقت.
+    # Convert the commit timestamp from Unix seconds to datetime format.
+    
     frame["author_datetime"] = pd.to_datetime(
         frame["author_date"],
         unit="s",
     )
 
+    # ترتيب الـCommits من الأقدم إلى الأحدث وإعادة ضبط الفهرس استعدادًا للتقسيم الزمني.
+    # Sort commits chronologically and reset the index before temporal partitioning.
+    
     frame = frame.sort_values(
         "author_datetime"
     ).reset_index(
         drop=True
     )
 
+    # تحويل خاصية self المنطقية إلى تمثيل عددي مناسب للنموذج: True إلى 1 وFalse إلى 0.
+    # Encode the Boolean self feature numerically: True as 1 and False as 0.
+    
     frame["self"] = frame["self"].apply(
         lambda value: 1 if value is True else 0
     )
 
+    # تحويل زمن مراجعة الـCommit من الثواني إلى الأيام.
+    # Convert the commit review time from seconds to days.
+    
     frame["rtime"] = (
         frame["rtime"] / 3600
     ) / 24
 
+    # تحويل خاصية عمر التغيير age من الثواني إلى الأيام.
+    # Convert the age feature from seconds to days.
+    
     frame["age"] = (
         frame["age"] / 3600
     ) / 24
 
+    # استخدام معرف الـCommit فهرسًا للبيانات للحفاظ على إمكانية تتبع كل سجل.
+    # Set the commit identifier as the index to preserve traceability of individual commits.
+    
     frame = frame.set_index(
         "commit_id"
     )
 
+    # استخراج التصنيف الثنائي defect بوصفه المتغير المستهدف لنموذج التنبؤ.
+    # Extract the binary defect label as the target variable for the prediction model.
+    
     y = frame[
         "defect"
     ].astype(
         int
     ).copy()
 
+    # تحديد الأعمدة المستبعدة من مصفوفة الخصائص، بما فيها التواريخ والتصنيف والمتغيرات غير المستخدمة.
+    # Identify excluded columns, including timestamps, the target label, and unused variables.
+    
     drop_columns = [
         "author_date",
         "author_datetime",
@@ -433,21 +457,33 @@ def reconstruct_project_bundle(
         "defect",
     ]
 
+    # إزالة الأعمدة المستبعدة وتعويض القيم المفقودة في الخصائص بالقيمة صفر.
+    # Remove excluded columns and impute missing feature values with zero.
+    
     X_all = frame.drop(
         columns=drop_columns
     ).fillna(
         0
     )
 
+    # اختيار الخصائص التنبؤية المعتمدة لكل مشروع والحفاظ على ترتيبها المرجعي.
+    # Select the frozen prediction features for each project and preserve their reference order.
+    
     X = X_all[
         project_spec["features"]
     ].copy()
 
+    # تحديد نهاية الجزء الزمني الأول باستخدام 70% من إجمالي السجلات المرتبة.
+    # Determine the first chronological partition boundary using 70% of the ordered records.
+    
     train_end = int(
         len(X)
         * settings["official_train_fraction"]
     )
 
+    # استخراج خصائص وتصنيفات أقدم 70% من السجلات قبل فصل Development وValidation.
+    # Extract features and labels from the earliest 70% of records before separating development and validation.
+    
     X_train = X.iloc[
         :train_end
     ].copy()
@@ -456,11 +492,17 @@ def reconstruct_project_bundle(
         :train_end
     ].copy()
 
+    # تحديد نهاية مجموعة Development باستخدام أقدم 80% من الجزء الزمني الأول.
+    # Determine the development boundary using the earliest 80% of the initial partition.
+    
     development_end = int(
         len(X_train)
-        * settings["development_fraction_of_train"]
+        * settings["development_fraction_of_train"] #0.8
     )
 
+    # استخراج خصائص وتصنيفات مجموعة Development المستخدمة لتجهيز النموذج والأصول التجريبية.
+    # Extract development features and labels for preparing the predictor and experimental assets.
+    
     X_dev = X_train.iloc[
         :development_end
     ].copy()
