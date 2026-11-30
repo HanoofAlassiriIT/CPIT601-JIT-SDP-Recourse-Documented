@@ -5,6 +5,8 @@ import pandas as pd
 
 from scipy.stats import binomtest
 
+# حساب فترة ثقة 95% لمتوسط الفروق بين النتائج المزدوجة باستخدام Bootstrap.
+# Calculate a 95% confidence interval for the mean paired difference using bootstrap.
 
 def _paired_bootstrap_mean_ci(
     differences,
@@ -15,30 +17,50 @@ def _paired_bootstrap_mean_ci(
 ):
     """Paired bootstrap confidence interval for a mean difference."""
 
+    # تحويل الفروق بين نتائج الطريقتين إلى مصفوفة عددية عشرية.
+    # Convert the paired differences into an array of float values.
+    
     values = np.asarray(
         differences,
         dtype=float,
     )
 
+    # التأكد من أن الفروق مخزنة في مصفوفة أحادية البعد وغير فارغة.
+    # Check that the differences form a non-empty one-dimensional array.
+    
     if values.ndim != 1 or len(values) == 0:
         raise ValueError(
             "differences must be a non-empty one-dimensional array."
         )
 
+    # التأكد من أن عدد عينات Bootstrap أكبر من صفر.
+    # Check that the number of bootstrap samples is greater than zero.
+    
     if replicates <= 0:
         raise ValueError(
             "replicates must be positive."
         )
 
+    # إنشاء مولد للأعداد العشوائية باستخدام البذرة المحددة، وقيمتها الافتراضية 42.
+    # Create a random number generator using the given seed, which is 42 by default.
+    
     rng = np.random.default_rng(
         seed
     )
 
+    # إنشاء مصفوفة لتخزين متوسط الفروق الناتج من كل عينة Bootstrap.
+    # Create an array to store the mean difference from each bootstrap sample.
+    
     bootstrap_means = np.empty(
         replicates,
         dtype=float,
     )
 
+    # إنشاء عينات Bootstrap على دفعات حتى الوصول إلى العدد المطلوب.
+    # حجم الدفعة الافتراضي 5000 عينة لتقليل استهلاك الذاكرة.
+    # Create bootstrap samples in batches until the required number is reached.
+    # Use a default batch size of 5000 to reduce memory use.
+    
     completed = 0
 
     while completed < replicates:
@@ -47,6 +69,11 @@ def _paired_bootstrap_mean_ci(
             replicates - completed,
         )
 
+        # اختيار مواقع الفروق عشوائيًا مع السماح بتكرار اختيار الموقع نفسه.
+        # تحتوي كل عينة على عدد فروق يساوي عدد السجلات الأصلية.
+        # Randomly select difference indices with replacement.
+        # Each sample has the same size as the original paired data.
+        
         indices = rng.integers(
             0,
             len(values),
@@ -56,6 +83,11 @@ def _paired_bootstrap_mean_ci(
             ),
         )
 
+        # استخراج الفروق المختارة وحساب متوسط كل عينة على حدة.
+        # تخزين المتوسطات في المواقع المخصصة للدفعة الحالية.
+        # Get the selected differences and calculate the mean of each sample.
+        # Store the means in the positions for the current batch.
+        
         bootstrap_means[
             completed:completed + current_batch
         ] = values[
@@ -64,8 +96,16 @@ def _paired_bootstrap_mean_ci(
             axis=1
         )
 
+        # تحديث عدد العينات التي تم إنشاؤها وحساب متوسطاتها.
+        # Update the number of completed bootstrap samples.
+        
         completed += current_batch
 
+    # حساب مستوى الخطأ وتحديد الحدين السفلي والعلوي لفترة الثقة.
+    # عند مستوى ثقة 95% نستخدم المئين 2.5 والمئين 97.5.
+    # Calculate alpha and the lower and upper confidence limits.
+    # For a 95% confidence interval, use the 2.5th and 97.5th percentiles.
+    
     alpha = 1.0 - confidence
 
     lower = np.quantile(
@@ -78,12 +118,19 @@ def _paired_bootstrap_mean_ci(
         1.0 - alpha / 2.0,
     )
 
+    # إرجاع الحد السفلي والحد العلوي لفترة الثقة بصيغة عددية عشرية.
+    # Return the lower and upper confidence limits as float values.
+    
     return float(
         lower
     ), float(
         upper
     )
 
+# مقارنة نجاح الطريقتين باستخدام النتائج المرتبطة بمعرفات السجلات نفسها.
+# حساب نسبة التغطية وفرق التغطية وفترة الثقة واختبار McNemar.
+# Compare the success of both methods using the same commit IDs.
+# Calculate coverage, coverage difference, confidence interval, and McNemar test.
 
 def summarize_paired_binary_outcome(
     proposed_commit_results,
@@ -95,9 +142,17 @@ def summarize_paired_binary_outcome(
 ):
     """Summarize paired usable-recourse success at commit level."""
 
+    # إنشاء نسخ من نتائج الطريقتين لتجنب تعديل جداول النتائج الأصلية.
+    # Copy the results of both methods to avoid changing the original tables.
+    
     proposed = proposed_commit_results.copy()
     dice = dice_commit_results.copy()
 
+    # تحديد الأعمدة المطلوبة والتأكد من وجودها في نتائج الطريقتين.
+    # نحتاج إلى معرف Commit ونتيجة نجاح عملية Recourse.
+    # Define the required columns and check that both result tables contain them.
+    # The commit ID and recourse success result are required.
+    
     required_columns = {
         id_column,
         success_column,
@@ -117,6 +172,9 @@ def summarize_paired_binary_outcome(
             "DiCE results are missing required columns."
         )
 
+    # تحويل معرفات السجلات في نتائج الطريقتين إلى نصوص لتسهيل المطابقة.
+    # Convert commit IDs in both result tables to strings for matching.
+    
     proposed[id_column] = proposed[
         id_column
     ].astype(
@@ -129,6 +187,9 @@ def summarize_paired_binary_outcome(
         str
     )
 
+    # التأكد من أن كل سجل يظهر مرة واحدة فقط في نتائج كل طريقة.
+    # Check that each commit appears only once in each method's results.
+    
     if not proposed[
         id_column
     ].is_unique:
@@ -143,6 +204,11 @@ def summarize_paired_binary_outcome(
             "DiCE commit IDs must be unique."
         )
 
+    # التأكد من أن نتائج الطريقتين تحتوي على معرفات السجلات نفسها.
+    # لا يمكن إجراء المقارنة المزدوجة باستخدام مجموعتين مختلفتين من السجلات.
+    # Check that both methods contain the same commit IDs.
+    # A paired comparison requires the same commits for both methods.
+    
     if set(
         proposed[id_column]
     ) != set(
@@ -152,6 +218,11 @@ def summarize_paired_binary_outcome(
             "Paired methods must contain identical commit IDs."
         )
 
+    # دمج نتائج نجاح الطريقتين باستخدام معرف Commit المشترك.
+    # اشتراط ارتباط كل سجل من الطريقة المقترحة بسجل واحد فقط من DiCE.
+    # Join the success results of both methods using the commit ID.
+    # Require one matching DiCE row for each proposed method row.
+    
     paired = proposed[
         [
             id_column,
@@ -180,6 +251,9 @@ def summarize_paired_binary_outcome(
         sort=False,
     )
 
+    # تحويل نتائج نجاح الطريقتين إلى مصفوفات من الأعداد الصحيحة.
+    # Convert the success results of both methods into integer arrays.
+    
     proposed_success = paired[
         "proposed_success"
     ].astype(
@@ -192,6 +266,11 @@ def summarize_paired_binary_outcome(
         int
     ).to_numpy()
 
+    # التأكد من أن نتائج النجاح بعد التحويل تحتوي فقط على 0 أو 1.
+    # تمثل 0 عدم النجاح وتمثل 1 وجود اقتراح قابل للاستخدام.
+    # Check that the converted success values contain only 0 or 1.
+    # Zero means failure, and one means at least one usable candidate exists.
+    
     if not np.isin(
         proposed_success,
         [
@@ -214,6 +293,9 @@ def summarize_paired_binary_outcome(
             "DiCE success values must be binary."
         )
 
+    # حساب عدد السجلات التي نجحت فيها الطريقتان في إيجاد اقتراح قابل للاستخدام.
+    # Count commits where both methods found at least one usable candidate.
+    
     both_success = int(
         np.sum(
             (proposed_success == 1)
@@ -221,6 +303,9 @@ def summarize_paired_binary_outcome(
         )
     )
 
+    # حساب عدد السجلات التي نجحت فيها الطريقة المقترحة فقط.
+    # Count commits where only the proposed method succeeded.
+    
     proposed_only = int(
         np.sum(
             (proposed_success == 1)
@@ -228,6 +313,9 @@ def summarize_paired_binary_outcome(
         )
     )
 
+    # حساب عدد السجلات التي نجحت فيها طريقة DiCE فقط.
+    # Count commits where only DiCE succeeded.
+    
     dice_only = int(
         np.sum(
             (proposed_success == 0)
@@ -235,6 +323,9 @@ def summarize_paired_binary_outcome(
         )
     )
 
+    # حساب عدد السجلات التي لم تجد فيها أي من الطريقتين اقتراحًا قابلًا للاستخدام.
+    # Count commits where neither method found a usable candidate.
+    
     both_fail = int(
         np.sum(
             (proposed_success == 0)
@@ -242,10 +333,16 @@ def summarize_paired_binary_outcome(
         )
     )
 
+    # حساب العدد الكلي للسجلات المشتركة المستخدمة في المقارنة.
+    # Count the total number of paired commits used in the comparison.
+    
     n_commits = len(
         paired
     )
 
+    # حساب نسبة السجلات الناجحة لكل طريقة باستخدام متوسط قيم النجاح الثنائية.
+    # Calculate the coverage of each method using the mean of its binary success values.
+    
     proposed_coverage = float(
         proposed_success.mean()
     )
@@ -254,15 +351,26 @@ def summarize_paired_binary_outcome(
         dice_success.mean()
     )
 
+    # حساب فرق النجاح لكل سجل بطرح نتيجة DiCE من نتيجة الطريقة المقترحة.
+    # Calculate the paired success difference for each commit by subtracting DiCE from Proposed.
+    
     differences = (
         proposed_success
         - dice_success
     )
 
+    # حساب متوسط الفروق بين النتائج المزدوجة للحصول على فرق التغطية بين الطريقتين.
+    # Calculate the mean paired difference to get the coverage difference between both methods.
+    
     delta_coverage = float(
         differences.mean()
     )
 
+    # حساب فترة الثقة 95% لفرق التغطية باستخدام Paired Bootstrap.
+    # تمرير البذرة العشوائية وعدد العينات إلى دالة Bootstrap.
+    # Calculate a 95% confidence interval for the coverage difference using paired bootstrap.
+    # Pass the random seed and number of samples to the bootstrap function.
+    
     ci_low, ci_high = (
         _paired_bootstrap_mean_ci(
             differences,
@@ -271,15 +379,29 @@ def summarize_paired_binary_outcome(
         )
     )
 
+    # حساب عدد السجلات التي نجحت فيها طريقة واحدة فقط.
+    # يستخدم اختبار McNemar هذه الحالات التي تختلف فيها نتائج الطريقتين.
+    # Count commits where only one method succeeded.
+    # The McNemar test uses these pairs with different outcomes.
+    
     discordant_pairs = (
         proposed_only
         + dice_only
     )
 
+    # تعيين القيمة الاحتمالية إلى 1 إذا لم توجد حالات تختلف فيها نتائج الطريقتين.
+    # Set the p-value to 1 if there are no discordant pairs.
+    
     if discordant_pairs == 0:
         mcnemar_p = 1.0
 
     else:
+        
+        # إجراء اختبار McNemar الدقيق باستخدام الاختبار الثنائي ذي الطرفين.
+        # تفترض فرضية العدم تساوي احتمال نجاح كل طريقة وحدها، أي 0.5.
+        # Run the exact McNemar test using a two-sided binomial test.
+        # Under the null hypothesis, each discordant outcome has a probability of 0.5.
+        
         mcnemar_p = float(
             binomtest(
                 proposed_only,
@@ -289,6 +411,9 @@ def summarize_paired_binary_outcome(
             ).pvalue
         )
 
+    # إرجاع نتائج المقارنة المزدوجة وأعداد النجاح والتغطية وفترة الثقة واختبار McNemar.
+    # Return the paired comparison results, success counts, coverage, confidence interval, and McNemar test.
+    
     return {
         "n_commits": n_commits,
         "proposed_successes": int(
@@ -305,12 +430,20 @@ def summarize_paired_binary_outcome(
         "proposed_coverage": proposed_coverage,
         "dice_coverage": dice_coverage,
         "delta_coverage": delta_coverage,
+        
+        # تحويل فرق التغطية من نسبة عشرية إلى نقاط مئوية بضربه في 100.
+        # Convert the coverage difference into percentage points by multiplying by 100.
+        
         "delta_coverage_pp": (
             100.0
             * delta_coverage
         ),
         "bootstrap_ci95_low": ci_low,
         "bootstrap_ci95_high": ci_high,
+        
+        # تحويل الحدين السفلي والعلوي لفترة الثقة إلى نقاط مئوية.
+        # Convert both confidence interval limits into percentage points.
+        
         "bootstrap_ci95_low_pp": (
             100.0
             * ci_low
@@ -319,6 +452,10 @@ def summarize_paired_binary_outcome(
             100.0
             * ci_high
         ),
+        
+        # تسجيل القيمة الاحتمالية للاختبار والبذرة العشوائية وعدد عينات Bootstrap.
+        # Record the test p-value, random seed, and number of bootstrap samples.
+        
         "exact_mcnemar_two_sided_p": mcnemar_p,
         "bootstrap_seed": int(
             bootstrap_seed
