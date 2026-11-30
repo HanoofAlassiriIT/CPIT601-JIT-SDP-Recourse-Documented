@@ -80,7 +80,6 @@ def build_main_results_table(
             "best_plausibility_ratio",
             "best_robust_l1",
             "best_defect_probability",
-            "runtime_seconds",
         }
 
         missing_columns = (
@@ -160,90 +159,12 @@ def build_main_results_table(
                             "best_defect_probability"
                         ].median()
                     ),
-
-                "runtime_median_sec":
-                    float(
-                        commits[
-                            "runtime_seconds"
-                        ].median()
-                    ),
             }
         )
 
     return pd.DataFrame(
         rows
     )
-
-
-
-def build_primary_paired_coverage_table(
-    r_root,
-):
-    """Build Proposed-Strict vs DiCE-Strict paired coverage statistics."""
-
-    from cpit601_recourse.statistics import (
-        summarize_paired_binary_outcome,
-    )
-
-    r_root = Path(
-        r_root
-    )
-
-    inputs = [
-        (
-            "OpenStack",
-            r_root
-            / "R1_Proposed_Strict"
-            / "openstack_proposed_strict_commit_level.csv",
-            r_root
-            / "R2_DiCE_Strict"
-            / "openstack_dice_strict_commit_level.csv",
-        ),
-        (
-            "Qt",
-            r_root
-            / "R1_Proposed_Strict"
-            / "qt_proposed_strict_commit_level.csv",
-            r_root
-            / "R2_DiCE_Strict"
-            / "qt_dice_strict_commit_level.csv",
-        ),
-    ]
-
-    rows = []
-
-    for project, proposed_path, dice_path in inputs:
-        proposed = pd.read_csv(
-            proposed_path,
-            float_precision="round_trip",
-        )
-
-        dice = pd.read_csv(
-            dice_path,
-            float_precision="round_trip",
-        )
-
-        summary = summarize_paired_binary_outcome(
-            proposed,
-            dice,
-            bootstrap_seed=42,
-            bootstrap_replicates=100000,
-        )
-
-        rows.append(
-            {
-                "project":
-                    project,
-                **summary,
-            }
-        )
-
-    return pd.DataFrame(
-        rows
-    )
-
-
-
 
 
 def build_primary_paired_quality_table(
@@ -947,10 +868,6 @@ def write_regenerated_tables(
         r_root
     )
 
-    paired_runtime = build_primary_paired_runtime_table(
-        r_root
-    )
-
     (
         extended_summary,
         transition_tables,
@@ -967,9 +884,6 @@ def write_regenerated_tables(
 
         "primary_paired_quality.csv":
             paired_quality,
-
-        "primary_paired_runtime.csv":
-            paired_runtime,
 
         "strict_to_extended_summary.csv":
             extended_summary,
