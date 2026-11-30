@@ -208,17 +208,16 @@ def generate_dice_counterfactuals(
         configuration
     ).strip().lower()
 
-    # تحديد الخصائص التي يمكن لـ DiCE تغييرها حسب إعداد Strict أو Extended أو All.
-    # رفض أي إعداد غير مدعوم.
-    # Define which features DiCE can change under Strict, Extended, or All.
-    # Reject any unsupported configuration.
-
-    # RQ3 - Step 02B: تطبيق إعداد Strict أو Extended أو All في DiCE.
+     # RQ3 - Step 02B: تطبيق إعداد Strict أو Extended أو All في DiCE.
     # RQ3 - Step 02B: Apply the Strict, Extended, or All configuration in DiCE.
     # Next evaluation: evaluation.py -> evaluate_counterfactual_set()
     # Later analysis: scripts/regenerate_tables.py
     # Strict vs Extended: build_strict_to_extended_tables()
     # DiCE-All results: build_main_results_table()
+
+    # السماح بتغيير الخصائص المحددة في قناع Strict فقط.
+    # Allow changes only to features in the Strict mask.
+
     
     if configuration_normalized == "strict":
         features_to_vary = get_allowed_features(
@@ -226,8 +225,9 @@ def generate_dice_counterfactuals(
             "Strict",
         )
 
-    # السماح لـ DiCE بتغيير جميع الخصائص التنبؤية دون تطبيق قناع تدخل.
-    # Allow DiCE to change all prediction features without an intervention mask.
+    # السماح بتغيير الخصائص المحددة في قناع Extended الذي يشمل خاصية ent.
+    # Allow changes to features in the Extended mask, which includes ent.
+
     
     elif configuration_normalized == "extended":
         features_to_vary = get_allowed_features(
@@ -235,8 +235,14 @@ def generate_dice_counterfactuals(
             "Extended",
         )
 
+    # السماح لـ DiCE بتغيير جميع الخصائص التنبؤية دون تطبيق قناع تدخل.
+    # Allow DiCE to change all prediction features without an intervention mask.
+
     elif configuration_normalized == "all":
         features_to_vary = "all"
+
+    # رفض أي إعداد تدخل غير مدعوم.
+    # Reject any unsupported configuration.
 
     else:
         raise ValueError(
