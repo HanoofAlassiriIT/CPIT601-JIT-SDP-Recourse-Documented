@@ -8,6 +8,10 @@ from scipy.stats import binomtest
 # حساب فترة ثقة 95% لمتوسط الفروق بين النتائج المزدوجة باستخدام Bootstrap.
 # Calculate a 95% confidence interval for the mean paired difference using bootstrap.
 
+# RQ1 - Step 03: حساب فترة الثقة لفرق التغطية بين الطريقتين.
+# RQ1 - Step 03: Calculate the confidence interval for the coverage difference.
+# Next: Return to summarize_paired_binary_outcome() for RQ1 - Step 04.
+
 def _paired_bootstrap_mean_ci(
     differences,
     seed=42,
@@ -131,6 +135,10 @@ def _paired_bootstrap_mean_ci(
 # حساب نسبة التغطية وفرق التغطية وفترة الثقة واختبار McNemar.
 # Compare the success of both methods using the same commit IDs.
 # Calculate coverage, coverage difference, confidence interval, and McNemar test.
+
+# RQ1 - Step 02: مطابقة السجلات وحساب تغطية الطريقتين وفرق التغطية.
+# RQ1 - Step 02: Match commits and calculate coverage and coverage difference.
+# Next: RQ1 - Step 03 in this file -> _paired_bootstrap_mean_ci()
 
 def summarize_paired_binary_outcome(
     proposed_commit_results,
@@ -383,6 +391,10 @@ def summarize_paired_binary_outcome(
     # يستخدم اختبار McNemar هذه الحالات التي تختلف فيها نتائج الطريقتين.
     # Count commits where only one method succeeded.
     # The McNemar test uses these pairs with different outcomes.
+
+    # RQ1 - Step 04: إجراء اختبار McNemar للحالات التي تختلف فيها نتائج الطريقتين.
+    # RQ1 - Step 04: Run the McNemar test on discordant paired outcomes.
+    # Next: scripts/regenerate_tables.py -> write_regenerated_tables()
     
     discordant_pairs = (
         proposed_only
