@@ -330,6 +330,12 @@ def validate_upstream_sources() -> None:
 # إعادة بناء الأصول التجريبية للمشروع وفق الإعدادات المرجعية المعتمدة.
 # Reconstruct the project's experimental assets using the frozen reference settings.
 
+# COMMON - Step 01: تجهيز البيانات والأصول العلمية المشتركة للأسئلة البحثية الثلاثة.
+# تشمل الخطوة تقسيم البيانات وتطبيق SMOTE وتدريب Random Forest وتجهيز مرجع المعقولية.
+# COMMON - Step 01: Prepare the shared research data and scientific assets.
+# This includes data splitting, SMOTE, Random Forest, and the plausibility reference.
+# Next: src/cpit601_recourse/predictor.py -> load_project_bundle()
+
 def reconstruct_project_bundle(
     source_zip: Path | None,
     project: str,
