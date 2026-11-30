@@ -1147,6 +1147,11 @@ def write_regenerated_tables(
         "primary_paired_coverage.csv":
             paired_coverage,
 
+        # RQ2 - Step 06: تحديد جدول نتائج تحليل الجودة لحفظه.
+        # RQ2 - Step 06: Select the paired quality table for export.
+        # Output: primary_paired_quality.csv
+        # Manuscript: Section 5.2 and Table 7 (descriptive quality results).
+        
         "primary_paired_quality.csv":
             paired_quality,
 
