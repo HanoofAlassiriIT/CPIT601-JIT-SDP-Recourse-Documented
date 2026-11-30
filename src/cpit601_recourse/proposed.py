@@ -23,6 +23,13 @@ from .predictor import predict_labels
 # Generate counterfactual candidates using nearby real clean commits.
 # Allow changes only to features permitted by the intervention mask.
 
+# COMMON - Step 04A: توليد الاقتراحات بالطريقة المقترحة باستخدام السجلات النظيفة الحقيقية.
+# تستخدم Strict في المقارنة الأساسية وExtended في تحليل RQ3.
+# COMMON - Step 04A: Generate candidates using real clean reference commits.
+# Use Strict for the primary comparison and Extended for RQ3.
+# Next: Return candidates to src/cpit601_recourse/api.py -> run_recourse()
+# Then: COMMON - Step 05 in src/cpit601_recourse/evaluation.py
+
 def generate_clean_anchor_cfs(
     query,
     project: str,
