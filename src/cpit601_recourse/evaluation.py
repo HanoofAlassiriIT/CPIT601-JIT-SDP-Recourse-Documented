@@ -1,9 +1,13 @@
 """Unified counterfactual evaluation utilities.
 
-This module will provide the shared post-generation evaluator used
-for all recourse methods. This initial stage only exposes frozen
-feature-mask loading.
+This module checks changed features, intervention masks,
+semantic validity, prediction validity, and empirical
+plausibility. It also creates candidate-level and
+commit-level evaluation results.
 """
+
+# تقييم اقتراحات الطريقتين Proposed وDiCE باستخدام المعايير نفسها.
+# Evaluate candidates from Proposed and DiCE using the same rules.
 
 from __future__ import annotations
 
@@ -12,13 +16,18 @@ import numpy as np
 from .config import load_final_config
 from .data import get_feature_order
 
+# تحديد الخصائص المسموح بتغييرها حسب المشروع ونوع قيود التدخل.
+# Return the features that can be changed for the selected project and configuration.
 
 def get_allowed_features(
     project: str,
     configuration: str,
 ) -> list[str]:
     """Return the frozen evaluation mask for a configuration."""
-
+    
+    # تحميل الإعدادات النهائية واستخراج قيود التدخل والتحقق من نوعها.
+    # Load the final settings, get the intervention masks, and check their type.
+    
     config = load_final_config()
 
     masks = config.get("masks")
@@ -28,20 +37,31 @@ def get_allowed_features(
             "FINAL_CONFIG masks section is invalid."
         )
 
-    # Validate project through frozen feature schema.
+    # التحقق من اسم المشروع وتحميل جميع الخصائص التنبؤية بالترتيب المعتمد.
+    # Check the project name and load all prediction features in their fixed order.
+    
     full_schema = get_feature_order(
         project
     )
 
+    # إزالة المسافات الزائدة وتحويل اسم الإعداد إلى أحرف صغيرة لتسهيل المقارنة.
+    # Remove extra spaces and convert the configuration name to lowercase.
+    
     configuration_normalized = (
         str(configuration)
         .strip()
         .lower()
     )
 
+    # السماح بتغيير جميع الخصائص التنبؤية عند استخدام إعداد All دون قناع تدخل.
+    # Allow all prediction features to change when using the All configuration.
+    
     if configuration_normalized == "all":
         return list(full_schema)
 
+    # رفض أي إعداد غير مدعوم بعد التعامل مع إعداد All.
+    # Reject any unsupported configuration after checking the All configuration.
+    
     if configuration_normalized not in {
         "strict",
         "extended",
@@ -52,23 +72,35 @@ def get_allowed_features(
             f"received {configuration!r}."
         )
 
+    # التأكد من وجود قيود تدخل محفوظة للمشروع المطلوب.
+    # Check that the selected project has saved intervention masks.
+    
     if project not in masks:
         raise RuntimeError(
             f"No frozen masks found for {project}."
         )
 
+    # استخراج قناع التدخل Strict أو Extended للمشروع المحدد.
+    # Get the Strict or Extended intervention mask for the selected project.
+    
     project_masks = masks[project]
 
     mask = project_masks.get(
         configuration_normalized
     )
 
+    # التأكد من أن قناع التدخل موجود ومخزن في قائمة.
+    # Check that the intervention mask exists and is stored in a list.
+    
     if not isinstance(mask, list):
         raise RuntimeError(
             f"Missing frozen {configuration_normalized} "
             f"mask for {project}."
         )
 
+    # التأكد من أن كل خاصية مسموح بتغييرها موجودة ضمن خصائص نموذج التنبؤ.
+    # Check that every allowed feature exists in the prediction model features.
+    
     unknown = [
         feature
         for feature in mask
@@ -80,12 +112,21 @@ def get_allowed_features(
             f"Frozen mask contains unknown features: {unknown}"
         )
 
+    # رفض قناع التدخل إذا احتوى على أسماء خصائص مكررة.
+    # Reject the intervention mask if it contains duplicate feature names.
+    
     if len(mask) != len(set(mask)):
         raise RuntimeError(
             "Frozen mask contains duplicate features."
         )
 
+    # إرجاع نسخة من قائمة الخصائص المسموح بتغييرها بعد التحقق منها.
+    # Return a copy of the allowed feature list after all checks pass.
+    
     return list(mask)
+    
+# مقارنة السجل الأصلي بالاقتراح لتحديد الخصائص التي تغيرت فعليًا.
+# Compare the original commit with the candidate to find the changed features.
 
 def get_changed_features(
     query_row,
@@ -96,10 +137,16 @@ def get_changed_features(
 ) -> list[str]:
     """Return predictor features changed relative to the query row."""
 
+    # تحميل جميع الخصائص التنبؤية المعتمدة للمشروع قبل المقارنة.
+    # Load all prediction features for the selected project before comparison.
+    
     feature_order = get_feature_order(
         project
     )
 
+    # تحديد الخصائص المطلوبة المفقودة من السجل الأصلي وإظهار خطأ عند وجودها.
+    # Find missing required features in the original commit and raise an error if any are missing.
+    
     missing_query = [
         feature
         for feature in feature_order
@@ -112,6 +159,9 @@ def get_changed_features(
             f"{missing_query}"
         )
 
+    # تحديد الخصائص المطلوبة المفقودة من الاقتراح وإظهار خطأ عند وجودها.
+    # Find missing required features in the candidate and raise an error if any are missing.
+    
     missing_candidate = [
         feature
         for feature in feature_order
@@ -124,8 +174,14 @@ def get_changed_features(
             f"{missing_candidate}"
         )
 
+    # إنشاء قائمة لتسجيل أسماء الخصائص التي تغيرت في الاقتراح.
+    # Create a list to store the names of the changed features.
+    
     changed_features = []
 
+    # المرور على جميع الخصائص وتحويل قيم السجل الأصلي والاقتراح إلى أعداد عشرية للمقارنة.
+    # Go through all features and convert the original and candidate values to floats for comparison.
+    
     for feature in feature_order:
         query_value = float(
             query_row[feature]
@@ -135,6 +191,11 @@ def get_changed_features(
             candidate_row[feature]
         )
 
+        # اعتبار الخاصية متغيرة إذا لم تكن القيمتان متقاربتين ضمن هامش السماحية المحدد.
+        # السماحية النسبية 1e-6 والمطلقة 1e-8، ولا تعتبر قيم NaN متساوية.
+        # Mark the feature as changed if the two values are not close enough.
+        # Use a relative tolerance of 1e-6 and an absolute tolerance of 1e-8. NaN values are not equal.
+        
         if not np.isclose(
             query_value,
             candidate_value,
@@ -142,11 +203,19 @@ def get_changed_features(
             atol=atol,
             equal_nan=False,
         ):
+            # إضافة اسم الخاصية إلى قائمة الخصائص المتغيرة.
+            # Add the feature name to the list of changed features.
             changed_features.append(
                 feature
             )
 
+    # إرجاع أسماء جميع الخصائص التي تغيرت مقارنة بالسجل الأصلي.
+    # Return the names of all features that changed from the original commit.
+    
     return changed_features
+
+# التحقق من أن الاقتراح يغير خاصية واحدة على الأقل ويلتزم بالخصائص المسموح بتغييرها.
+# Check that the candidate changes at least one feature and changes only allowed features.
 
 def evaluate_actionability(
     query_row,
@@ -158,6 +227,9 @@ def evaluate_actionability(
 ) -> dict[str, object]:
     """Compute changed-feature and frozen-mask actionability diagnostics."""
 
+    # تحديد الخصائص التي تغيرت فعليًا بين السجل الأصلي والاقتراح.
+    # Find the features that changed between the original commit and the candidate.
+    
     changed_features = get_changed_features(
         query_row,
         candidate_row,
@@ -166,29 +238,51 @@ def evaluate_actionability(
         atol=atol,
     )
 
+    # تحميل الخصائص المسموح بتغييرها حسب المشروع وإعداد Strict أو Extended أو All.
+    # Load the allowed features for the project and the Strict, Extended, or All configuration.
+    
     allowed_features = get_allowed_features(
         project,
         configuration,
     )
 
+    # تحويل قائمة الخصائص المسموح بها إلى مجموعة لتسهيل المقارنة بين الخصائص.
+    # Convert the allowed features into a set to make feature comparison easier.
+    
     allowed_feature_set = set(
         allowed_features
     )
 
+    # تحديد الخصائص التي تغيرت رغم أنها غير مسموح بتغييرها ضمن الإعداد الحالي.
+    # ترتيب أسماء الخصائص المخالفة لتسهيل عرضها في النتائج.
+    # Find changed features that are not allowed in the current configuration.
+    # Sort their names to make the results easier to read.
+    
     noncontrollable_features = sorted(
         set(changed_features)
         - allowed_feature_set
     )
 
+    # حساب عدد الخصائص المتغيرة لاستخدامه في التقييم ومقياس Sparsity.
+    # Count the changed features for evaluation and the Sparsity metric.
+    
     n_changed_features = len(
         changed_features
     )
 
+    # قبول الاقتراح من ناحية Actionability إذا تغيرت خاصية واحدة على الأقل.
+    # ويجب ألا يتغير أي عنصر خارج قائمة الخصائص المسموح بها.
+    # A candidate is actionable if it changes at least one feature.
+    # All changed features must be allowed by the current configuration.
+    
     actionable = (
         n_changed_features > 0
         and len(noncontrollable_features) == 0
     )
 
+    # إرجاع الخصائص المتغيرة وعددها والخصائص المخالفة ونتيجة Actionability.
+    # Return the changed features, their count, the disallowed features, and the actionability result.
+    
     return {
         "changed_features": changed_features,
         "n_changed_features": n_changed_features,
@@ -196,11 +290,17 @@ def evaluate_actionability(
         "actionable": actionable,
     }
 
+# تحميل قائمة الخصائص ذات القيم الصحيحة التي تم تحديدها سابقًا من بيانات Development.
+# Load the saved list of integer-like features identified from the Development data.
+
 def get_integer_like_features(
     project: str,
 ) -> list[str]:
     """Return frozen Development-derived integer-like features."""
 
+    # تحميل الإعدادات النهائية واستخراج قواعد Semantic Validity والتحقق من نوعها.
+    # Load the final settings, get the semantic validity rules, and check their type.
+    
     config = load_final_config()
 
     semantic_config = config.get(
@@ -215,14 +315,23 @@ def get_integer_like_features(
             "FINAL_CONFIG semantic_validity section is invalid."
         )
 
+    # تحميل الخصائص التنبؤية المعتمدة للتحقق من قائمة الخصائص ذات القيم الصحيحة.
+    # Load the prediction features to check the integer-like feature list.
+    
     feature_order = get_feature_order(
         project
     )
 
+    # تحديد مفتاح قائمة الخصائص ذات القيم الصحيحة حسب اسم المشروع.
+    # Build the settings key for the integer-like features of the selected project.
+    
     config_key = (
         f"{project}_integer_like"
     )
 
+    # استخراج قائمة الخصائص ذات القيم الصحيحة والتأكد من وجودها وأنها من نوع قائمة.
+    # Get the integer-like features and check that they are stored in a list.
+    
     integer_like_features = semantic_config.get(
         config_key
     )
@@ -235,6 +344,9 @@ def get_integer_like_features(
             f"Missing frozen integer-like features for {project}."
         )
 
+    # تحديد أي خاصية في القائمة لا تنتمي إلى الخصائص التنبؤية المعتمدة.
+    # Find any feature in the list that is not a prediction feature.
+    
     unknown = [
         feature
         for feature in integer_like_features
@@ -247,6 +359,9 @@ def get_integer_like_features(
             f"unknown features: {unknown}"
         )
 
+    # التأكد من عدم وجود أسماء خصائص مكررة في القائمة.
+    # Check that the list does not contain duplicate feature names.
+    
     if len(integer_like_features) != len(
         set(integer_like_features)
     ):
@@ -254,9 +369,17 @@ def get_integer_like_features(
             "Frozen integer-like feature list contains duplicates."
         )
 
+    # إرجاع نسخة من قائمة الخصائص ذات القيم الصحيحة بعد التحقق منها.
+    # Return a copy of the integer-like feature list after all checks pass.
+    
     return list(
         integer_like_features
     )
+
+# التحقق من أن جميع قيم الاقتراح منتهية وأن الخصائص المتغيرة ذات القيم الصحيحة تبقى صحيحة.
+# لا يفرض هذا التحقق حدودًا دنيا أو عليا على قيم الخصائص.
+# Check that all candidate values are finite and that changed integer-like features remain integers.
+# This check does not apply minimum or maximum feature bounds.
 
 def evaluate_semantic_validity(
     query_row,
@@ -267,6 +390,9 @@ def evaluate_semantic_validity(
 ) -> dict[str, object]:
     """Evaluate frozen finite-value and integer-like semantic rules."""
 
+    # تحميل الإعدادات النهائية واستخراج قواعد الصلاحية الدلالية والتحقق من نوعها.
+    # Load the final settings, get the semantic validity rules, and check their type.
+    
     config = load_final_config()
 
     semantic_config = config.get(
@@ -281,6 +407,9 @@ def evaluate_semantic_validity(
             "FINAL_CONFIG semantic_validity section is invalid."
         )
 
+    # التأكد من أن الإعدادات تشترط أن تكون جميع قيم الخصائص منتهية.
+    # Check that the settings require all feature values to be finite.
+    
     if semantic_config.get(
         "finite_values_required"
     ) is not True:
@@ -288,6 +417,9 @@ def evaluate_semantic_validity(
             "Frozen semantic policy requires finite values."
         )
 
+    # التأكد من أن الإعدادات تشترط بقاء الخصائص ذات القيم الصحيحة أعدادًا صحيحة عند تغييرها.
+    # Check that the settings require changed integer-like features to remain integers.
+    
     if semantic_config.get(
         "changed_integer_like_metrics_must_be_integer"
     ) is not True:
@@ -296,6 +428,9 @@ def evaluate_semantic_validity(
             "integer-like metrics to remain integer-valued."
         )
 
+    # التأكد من عدم فرض حدود دنيا وعليا مستخرجة من البيانات على قيم الخصائص.
+    # Check that minimum and maximum values from the data are not used as feature bounds.
+    
     if semantic_config.get(
         "observed_min_max_bounds_used"
     ) is not False:
@@ -304,10 +439,16 @@ def evaluate_semantic_validity(
             "observed min/max bounds."
         )
 
+    # تحميل جميع الخصائص التنبؤية التي يجب فحصها في الاقتراح.
+    # Load all prediction features that must be checked in the candidate.
+    
     feature_order = get_feature_order(
         project
     )
 
+    # تحديد الخصائص المطلوبة المفقودة من الاقتراح ورفضه إذا كانت غير مكتملة.
+    # Find missing required features and reject the candidate if any are missing.
+    
     missing_candidate = [
         feature
         for feature in feature_order
@@ -320,6 +461,9 @@ def evaluate_semantic_validity(
             f"{missing_candidate}"
         )
 
+    # تحديد الخصائص التي تغيرت فعليًا مقارنة بالسجل الأصلي.
+    # Find the features that changed from the original commit.
+    
     changed_features = get_changed_features(
         query_row,
         candidate_row,
@@ -328,21 +472,33 @@ def evaluate_semantic_validity(
         atol=atol,
     )
 
+    # تحميل قائمة الخصائص ذات القيم الصحيحة وتحويلها إلى مجموعة لتسهيل التحقق.
+    # Load the integer-like features and convert them into a set for easier checking.
+    
     integer_like_features = set(
         get_integer_like_features(
             project
         )
     )
 
+    # إنشاء قائمة لتسجيل الخصائص المخالفة وتهيئة نتيجة فحص القيم المنتهية.
+    # Create a list for features that break the rules and set the finite-value check to True.
+    
     semantic_violation_features = []
 
     finite_values_ok = True
 
+    # المرور على جميع الخصائص في الاقتراح وتحويل قيمها إلى أعداد عشرية لفحصها.
+    # Go through all candidate features and convert their values to floats for checking.
+    
     for feature in feature_order:
         value = float(
             candidate_row[feature]
         )
 
+        # تسجيل الخاصية إذا كانت قيمتها NaN أو Infinity وتغيير نتيجة فحص القيم إلى False.
+        # Record the feature if its value is NaN or Infinity and set the finite-value check to False.
+        
         if not np.isfinite(
             value
         ):
@@ -352,7 +508,12 @@ def evaluate_semantic_validity(
                 feature
             )
 
+    # فحص الخصائص المتغيرة التي يجب أن تكون قيمها أعدادًا صحيحة فقط.
+    # Check only changed features that are required to have integer values.
+    
     for feature in changed_features:
+        # تجاوز الخاصية إذا لم تكن ضمن قائمة الخصائص ذات القيم الصحيحة.
+        # Skip the feature if it is not in the integer-like feature list.
         if feature not in integer_like_features:
             continue
 
@@ -360,6 +521,10 @@ def evaluate_semantic_validity(
             candidate_row[feature]
         )
 
+        # تسجيل مخالفة إذا كانت القيمة غير منتهية أو ليست قريبة من عدد صحيح.
+        # استخدام سماحية مطلقة مقدارها 1e-8 افتراضيًا دون سماحية نسبية.
+        # Record a violation if the value is not finite or is not close to an integer.
+        # Use a default absolute tolerance of 1e-8 with no relative tolerance.
         if (
             not np.isfinite(
                 value
@@ -371,6 +536,9 @@ def evaluate_semantic_validity(
                 atol=atol,
             )
         ):
+    # إزالة أسماء الخصائص المخالفة المكررة وترتيبها قبل إرجاع النتائج.
+    # Remove duplicate violation names and sort them before returning the results.
+            
             semantic_violation_features.append(
                 feature
             )
@@ -381,15 +549,24 @@ def evaluate_semantic_validity(
         )
     )
 
+    # اعتبار نتيجة فحص المخالفات ناجحة إذا كانت قائمة الخصائص المخالفة فارغة.
+    # Pass the violation check if the list of violating features is empty.
+    
     discrete_semantics_ok = (
         len(semantic_violation_features) == 0
     )
 
+    # قبول الصلاحية الدلالية إذا كانت جميع القيم منتهية ولم يتم تسجيل أي مخالفة.
+    # Pass semantic validity if all values are finite and no violations were recorded.
+    
     semantic_valid = (
         finite_values_ok
         and discrete_semantics_ok
     )
 
+    # إرجاع نتائج فحص القيم المنتهية والصلاحية الدلالية وأسماء الخصائص المخالفة.
+    # Return the finite-value check, semantic validity results, and violating feature names.
+    
     return {
         "finite_values_ok": finite_values_ok,
         "discrete_semantics_ok": discrete_semantics_ok,
