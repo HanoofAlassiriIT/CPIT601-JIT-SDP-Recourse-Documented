@@ -32,16 +32,16 @@ SPEC_PATH = (
     / "_data"
     / "reconstruction_spec.json"
 )
-
-
+# حساب بصمة SHA-256 للبيانات الخام للتحقق من مطابقتها للنسخة المرجعية.
+# Compute the SHA-256 digest of the raw data to verify its match with the reference version.
 def sha256_bytes(
     data: bytes,
 ) -> str:
     return hashlib.sha256(
         data
     ).hexdigest()
-
-
+# تحميل إعدادات إعادة البناء والتحقق من تفعيل شرط التكافؤ العلمي.
+# Load the reconstruction specification and verify that scientific parity is required.
 def load_reconstruction_spec() -> dict:
     if not SPEC_PATH.exists():
         raise FileNotFoundError(
@@ -64,8 +64,8 @@ def load_reconstruction_spec() -> dict:
         )
 
     return spec
-
-
+# قراءة بيانات المشروع من أرشيف محلي والتحقق من بصمة SHA-256 قبل تحويلها إلى DataFrame.
+# Read the project dataset from a local archive and verify its SHA-256 before parsing it into a DataFrame.
 def read_verified_project_csv(
     source_zip: Path,
     project: str,
@@ -115,8 +115,8 @@ def read_verified_project_csv(
         )
 
     return frame, actual_sha256
-
-
+# التحقق من بيانات OpenStack وQt داخل الأرشيف المحلي وعرض أبعاد البيانات وبصماتها.
+# Validate the local OpenStack and Qt datasets and report their dimensions and SHA-256 digests.
 def validate_source_zip(
     source_zip: Path,
 ) -> None:
@@ -164,9 +164,10 @@ def validate_source_zip(
     print(
         "Source validation: PASS"
     )
-
-
-
+    
+# تحميل بيانات المشروع من Commit مثبت في مستودع PyExplainer الرسمي والتحقق من بصمتها.
+# Download the project dataset from a pinned commit in the official PyExplainer repository and verify its SHA-256 digest.
+# Data source: https://github.com/awsm-research/PyExplainer
 
 def read_verified_upstream_project_csv(
     project: str,
@@ -221,7 +222,9 @@ def read_verified_upstream_project_csv(
         )
 
     return frame, actual_sha256
-
+    
+# التحقق من بيانات OpenStack وQt المحملة من المصدر الرسمي وعرض نتائج التحقق.
+# Validate the upstream OpenStack and Qt datasets and report the verification results.
 
 def validate_upstream_sources() -> None:
     spec = load_reconstruction_spec()
