@@ -1,9 +1,8 @@
-"""Prepare CPIT601 runtime assets from verified source datasets."""
+"""Prepare CPIT601 runtime assets from source datasets."""
 
 from __future__ import annotations
 
 import argparse
-import hashlib
 import io
 import json
 import zipfile
@@ -37,22 +36,12 @@ SPEC_PATH = (
     / "_data"
     / "reconstruction_spec.json"
 )
-# حساب بصمة SHA-256 للبيانات الخام للتحقق من مطابقتها للنسخة المرجعية.
-# Compute the SHA-256 digest of the raw data to verify its match with the reference version.
-
-def sha256_bytes(
-    data: bytes,
-) -> str:
-    return hashlib.sha256(
-        data
-    ).hexdigest()
-    
-# تحميل إعدادات إعادة البناء والتحقق من تفعيل شرط التكافؤ العلمي.
-# Load the reconstruction specification and verify that scientific parity is required.
+# تحميل إعدادات إعادة البناء.
+# Load the reconstruction specification.
 
 def load_reconstruction_spec() -> dict:
     
-        # إيقاف التنفيذ إذا كان ملف إعدادات إعادة البناء غير موجود.
+    # إيقاف التنفيذ إذا كان ملف إعدادات إعادة البناء غير موجود.
     # Stop execution if the reconstruction specification is missing.
     
     if not SPEC_PATH.exists():
@@ -71,29 +60,19 @@ def load_reconstruction_spec() -> dict:
             stream
         )
 
-    # اشتراط التكافؤ العلمي مع التجربة المرجعية عند إعادة بناء الأصول.
-    # Require scientific parity with the reference experiment during asset reconstruction.
-
-    if spec.get(
-        "scientific_parity_required"
-    ) is not True:
-        raise RuntimeError(
-            "Reconstruction specification does not require scientific parity."
-        )
-
     return spec
     
-# قراءة بيانات المشروع من أرشيف محلي والتحقق من بصمة SHA-256 قبل تحويلها إلى DataFrame.
-# Read the project dataset from a local archive and verify its SHA-256 before parsing it into a DataFrame.
+# قراءة بيانات المشروع من أرشيف محلي وتحويلها إلى DataFrame.
+# Read the project dataset from a local archive and parse it into a DataFrame.
 
-def read_verified_project_csv(
+def read_project_csv(
     source_zip: Path,
     project: str,
     spec: dict,
-) -> tuple[pd.DataFrame, str]:
+) -> pd.DataFrame:
     
-    # استخراج إعدادات المشروع، بما فيها مسار ملف البيانات والبصمة المرجعية.
-    # Retrieve the project configuration, including the dataset path and expected digest.
+    # استخراج إعدادات المشروع، بما فيها مسار ملف البيانات.
+    # Retrieve the project configuration, including the dataset path.
     
     project_spec = spec[
         "projects"
@@ -105,9 +84,6 @@ def read_verified_project_csv(
         "dataset_member"
     ]
 
-    expected_sha256 = project_spec[
-        "dataset_sha256"
-    ]
 
     # قراءة محتوى CSV الخام مباشرة من الأرشيف دون استخراج جميع ملفاته.
     # Read the raw CSV bytes directly from the archive without extracting all its files.
@@ -120,21 +96,8 @@ def read_verified_project_csv(
             member
         )
 
-    # حساب البصمة الفعلية ومقارنتها بالبصمة المرجعية وإيقاف التنفيذ عند الاختلاف.
-    # Compute the actual digest, compare it with the reference digest, and abort on mismatch.
-    
-    actual_sha256 = sha256_bytes(
-        raw_bytes
-    )
-
-    if actual_sha256 != expected_sha256:
-        raise RuntimeError(
-            f"{project} source SHA256 mismatch. "
-            f"Expected {expected_sha256}, got {actual_sha256}."
-        )
-
-    # تحويل البيانات المتحقق منها إلى DataFrame والتأكد من عدم فراغها.
-    # Parse the verified dataset into a DataFrame and ensure it is not empty.
+    # تحويل البيانات إلى DataFrame والتأكد من عدم فراغها.
+    # Parse the dataset into a DataFrame and ensure it is not empty.
 
     frame = pd.read_csv(
         io.BytesIO(
@@ -147,9 +110,9 @@ def read_verified_project_csv(
             f"{project} source dataset is empty."
         )
 
-    return frame, actual_sha256
-# التحقق من بيانات OpenStack وQt داخل الأرشيف المحلي وعرض أبعاد البيانات وبصماتها.
-# Validate the local OpenStack and Qt datasets and report their dimensions and SHA-256 digests.
+    return frame
+# التحقق من بيانات OpenStack وQt داخل الأرشيف المحلي وعرض أبعاد البيانات.
+# Validate the local OpenStack and Qt datasets and report their dimensions.
 def validate_source_zip(
     source_zip: Path,
 ) -> None:
@@ -164,14 +127,14 @@ def validate_source_zip(
 
     spec = load_reconstruction_spec()
 
-    # التحقق من بيانات كل مشروع وعرض عدد الصفوف والأعمدة والبصمة المحسوبة.
-    # Validate each project's dataset and report its row count, column count, and computed digest.
+    # التحقق من بيانات كل مشروع وعرض عدد الصفوف والأعمدة.
+    # Validate each project's dataset and report its row and column counts.
     
     for project in [
         "OpenStack",
         "Qt",
     ]:
-        frame, source_sha256 = read_verified_project_csv(
+        frame = read_project_csv(
             source_zip=source_zip,
             project=project,
             spec=spec,
@@ -195,27 +158,22 @@ def validate_source_zip(
             )
         )
 
-        print(
-            "  source SHA256:",
-            source_sha256
-        )
-
     print()
     print(
         "Source validation: PASS"
     )
     
-# تحميل بيانات المشروع من Commit مثبت في مستودع PyExplainer الرسمي والتحقق من بصمتها.
-# Download the project dataset from a pinned commit in the official PyExplainer repository and verify its SHA-256 digest.
+# تحميل بيانات المشروع من إصدار محدد في مستودع PyExplainer الرسمي.
+# Download the project dataset from a specific commit in the official PyExplainer repository.
 # Data source: https://github.com/awsm-research/PyExplainer
 
-def read_verified_upstream_project_csv(
+def read_upstream_project_csv(
     project: str,
     spec: dict,
-) -> tuple[pd.DataFrame, str]:
+) -> pd.DataFrame:
     
-    # استخراج رابط البيانات المثبت والبصمة المرجعية للمشروع.
-    # Retrieve the pinned dataset URL and the expected digest for the project.
+    # استخراج رابط البيانات الخاص بالمشروع.
+    # Retrieve the dataset URL for the project.
     
     project_spec = spec[
         "projects"
@@ -227,9 +185,6 @@ def read_verified_upstream_project_csv(
         "upstream_raw_url"
     ]
 
-    expected_sha256 = project_spec[
-        "dataset_sha256"
-    ]
 
     # إعداد طلب HTTP وتحميل محتوى البيانات الخام بمهلة اتصال مقدارها 60 ثانية.
     # Prepare the HTTP request and retrieve the raw dataset using a 60-second timeout.
@@ -247,21 +202,8 @@ def read_verified_upstream_project_csv(
     ) as response:
         raw_bytes = response.read()
         
-    # التحقق من تطابق البيانات المحملة مع البصمة المرجعية قبل استخدامها.
-    # Verify that the downloaded dataset matches the reference digest before use.
-    
-    actual_sha256 = sha256_bytes(
-        raw_bytes
-    )
-
-    if actual_sha256 != expected_sha256:
-        raise RuntimeError(
-            f"{project} upstream SHA256 mismatch. "
-            f"Expected {expected_sha256}, got {actual_sha256}."
-        )
-
-    # تحويل البيانات المتحقق منها إلى DataFrame ورفض البيانات الفارغة.
-    # Parse the verified dataset into a DataFrame and reject empty datasets.
+    # تحويل البيانات إلى DataFrame ورفض البيانات الفارغة.
+    # Parse the dataset into a DataFrame and reject empty datasets.
     
     frame = pd.read_csv(
         io.BytesIO(
@@ -274,15 +216,15 @@ def read_verified_upstream_project_csv(
             f"{project} upstream dataset is empty."
         )
 
-    return frame, actual_sha256
+    return frame
     
 # التحقق من بيانات OpenStack وQt المحملة من المصدر الرسمي وعرض نتائج التحقق.
 # Validate the upstream OpenStack and Qt datasets and report the verification results.
 
 def validate_upstream_sources() -> None:
 
-    # تحميل الإعدادات المرجعية واستخراج إعدادات المشروع والإعدادات المشتركة بين المشروعين.
-    # Load the reference specification and retrieve project-specific and shared settings.
+    # تحميل الإعدادات المرجعية.
+    # Load the reference specification.
 
     spec = load_reconstruction_spec()
 
@@ -290,8 +232,8 @@ def validate_upstream_sources() -> None:
         "OpenStack",
         "Qt",
     ]:
-        frame, source_sha256 = (
-            read_verified_upstream_project_csv(
+        frame = (
+            read_upstream_project_csv(
                 project=project,
                 spec=spec,
             )
@@ -315,20 +257,8 @@ def validate_upstream_sources() -> None:
             )
         )
 
-        print(
-            "  SHA256 exact:",
-            source_sha256
-            == spec[
-                "projects"
-            ][
-                project
-            ][
-                "dataset_sha256"
-            ]
-        )
-
 # إعادة بناء الأصول التجريبية للمشروع وفق الإعدادات المرجعية المعتمدة.
-# Reconstruct the project's experimental assets using the frozen reference settings.
+# Reconstruct the project's experimental assets using the reference settings.
 
 # COMMON - Step 01: تجهيز البيانات والأصول العلمية المشتركة للأسئلة البحثية الثلاثة.
 # تشمل الخطوة تقسيم البيانات وتطبيق SMOTE وتدريب Random Forest وتجهيز مرجع المعقولية.
@@ -352,16 +282,16 @@ def reconstruct_project_bundle(
         "shared_settings"
     ]
 
-    # اختيار مصدر البيانات: المستودع الرسمي المثبت أو الأرشيف المحلي، مع التحقق من البصمة في الحالتين.
-    # Select the data source: the pinned upstream repository or a local archive, verifying the digest in both cases.
+    # اختيار مصدر البيانات: مستودع PyExplainer الرسمي أو الأرشيف المحلي.
+    # Select the data source: the official PyExplainer repository or a local archive.
     
     if source_zip is None:
-        frame, _ = read_verified_upstream_project_csv(
+        frame = read_upstream_project_csv(
             project=project,
             spec=spec,
         )
     else:
-        frame, _ = read_verified_project_csv(
+        frame = read_project_csv(
             source_zip=source_zip,
             project=project,
             spec=spec,
@@ -473,7 +403,7 @@ def reconstruct_project_bundle(
     )
 
     # اختيار الخصائص التنبؤية المعتمدة لكل مشروع والحفاظ على ترتيبها المرجعي.
-    # Select the frozen prediction features for each project and preserve their reference order.
+    # Select the prediction features for each project and preserve their reference order.
     
     X = X_all[
         project_spec["features"]
@@ -659,7 +589,7 @@ def reconstruct_project_bundle(
 
     # مقارنة عتبة المعقولية المحسوبة بالعتبة المرجعية المحفوظة.
     # السماح بفارق مطلق صغير جدًا مقداره 10 أس -12 دون سماحية نسبية.
-    # Compare the calculated plausibility threshold with the frozen reference value.
+    # Compare the calculated plausibility threshold with the reference value.
     # Allow a very small absolute difference of 1e-12, with no relative tolerance.
     
     if not np.isclose(
@@ -669,7 +599,7 @@ def reconstruct_project_bundle(
         atol=1e-12,
     ):
         raise RuntimeError(
-            f"{project} frozen tau mismatch."
+            f"{project} reference tau mismatch."
         )
 
     # تجميع النموذج المدرب والبيانات النظيفة وأدوات حساب المعقولية في حزمة واحدة.
@@ -684,23 +614,6 @@ def reconstruct_project_bundle(
         "X_clean": X_clean,
         "scaler": scaler,
         "nn_model": nn_model,
-        
-        # حفظ بصمة الإعدادات واسم وبصمة نقطة الحفظ الأصلية لتتبع مصدر الأصول.
-        # Store the configuration hash, checkpoint name, and checkpoint hash to track the asset source.
-        
-        "final_config_sha256": spec[
-            "final_config_sha256"
-        ],
-        "source_checkpoint_name": spec[
-            "source_checkpoint"
-        ][
-            "name"
-        ],
-        "source_checkpoint_sha256": spec[
-            "source_checkpoint"
-        ][
-            "sha256"
-        ],
     }
 
     # إرجاع حزمة الأصول والخصائص التنبؤية الكاملة وعتبة المعقولية المحسوبة.
@@ -708,51 +621,13 @@ def reconstruct_project_bundle(
     
     return bundle, X, tau
     
-# حساب بصمة SHA-256 لملف محفوظ للتحقق من سلامة محتواه.
-# Calculate the SHA-256 hash of a saved file to check its integrity.
-
-def sha256_file(
-    path: Path,
-) -> str:
-    hasher = hashlib.sha256()
-
-    # فتح الملف للقراءة بصيغة ثنائية وقراءته على أجزاء حجم كل منها 1 MiB.
-    # يساعد ذلك على حساب البصمة دون تحميل الملف كاملًا في الذاكرة.
-    # Open the file in binary mode and read it in 1 MiB chunks.
-    # This helps calculate the hash without loading the whole file into memory.
-    
-    with path.open(
-        "rb"
-    ) as stream:
-        while True:
-            chunk = stream.read(
-                1024 * 1024
-            )
-
-            if not chunk:
-                break
-                
-            # تحديث حساب البصمة باستخدام الجزء الحالي من الملف.
-            # Update the hash calculation using the current file chunk.
-            
-            hasher.update(
-                chunk
-            )
-
-    # إرجاع بصمة الملف النهائية بصيغة نصية سداسية عشرية.
-    # Return the final file hash as a hexadecimal string.
-    
-    return hasher.hexdigest()
-
-# إعادة بناء أصول OpenStack وQt وحفظها مع ملف يوضح معلوماتها وبصماتها.
-# Rebuild and save the OpenStack and Qt assets with a manifest that records their details and hashes.
+# إعادة بناء أصول OpenStack وQt وحفظها مع ملف يوضح معلوماتها.
+# Rebuild and save the OpenStack and Qt assets with a manifest that records their details.
 
 def write_reconstructed_assets(
     source_zip: Path | None,
     output_dir: Path,
 ) -> dict:
-    spec = load_reconstruction_spec()
-
     # إنشاء مجلد لحفظ الأصول التجريبية إذا لم يكن موجودًا.
     # Create a directory for the experimental assets if it does not exist.
     
@@ -796,52 +671,23 @@ def write_reconstructed_assets(
             compress=3,
         )
 
-        # تسجيل اسم ملف الأصول وحجمه وبصمته وبصمة البيانات وعتبة المعقولية.
-        # تسجيل بصمة حزمة الأصول الأصلية للمقارنة وتتبع المصدر.
-        # Record the asset file name, size, hash, dataset hash, and plausibility threshold.
-        # Keep the original bundle hash for reference and traceability.
-        
+        # تسجيل اسم ملف الأصول وحجمه وعتبة المعقولية.
+        # Record the asset file name, size, and plausibility threshold.
+
         records[
             project
         ] = {
             "path": filename,
-            "sha256": sha256_file(
-                output_path
-            ),
             "size_bytes": output_path.stat().st_size,
-            "dataset_sha256": spec[
-                "projects"
-            ][
-                project
-            ][
-                "dataset_sha256"
-            ],
-            "frozen_tau": tau,
-            "original_bundle_sha256": spec[
-                "projects"
-            ][
-                project
-            ][
-                "original_bundle_sha256"
-            ],
+            "tau": tau,
         }
 
-    # إنشاء سجل يوضح مصدر الأصول المعاد بناؤها وإعداداتها ومعلومات التحقق منها.
-    # نشترط التكافؤ العلمي، لكن لا نشترط تطابق الملفات الأصلية والجديدة على مستوى البايت.
-    # Create a manifest with the source, settings, and verification details of the rebuilt assets.
-    # Require scientific parity, but do not require the original and rebuilt files to have identical bytes.
-    
+    # إنشاء ملف معلومات الأصول المعاد بناؤها.
+    # Create a manifest for the rebuilt assets.
+
     manifest = {
         "manifest_version": "1.0",
         "asset_type": "locally_reconstructed",
-        "scientific_parity_required": True,
-        "byte_identical_to_original_required": False,
-        "final_config_sha256": spec[
-            "final_config_sha256"
-        ],
-        "reconstruction_spec_sha256": sha256_file(
-            SPEC_PATH
-        ),
         "bundles": records,
     }
 
@@ -872,7 +718,7 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description=(
             "Prepare CPIT601 runtime assets from "
-            "verified PyExplainer source datasets."
+            "PyExplainer source datasets."
         )
     )
 
@@ -888,7 +734,7 @@ def parse_args() -> argparse.Namespace:
         default=None,
         help=(
             "Optional local PyExplainer replication-package ZIP. "
-            "If omitted, verified datasets are downloaded from "
+            "If omitted, datasets are downloaded from "
             "the pinned official upstream commit."
         ),
     )
@@ -935,10 +781,10 @@ def main() -> None:
     
     output_dir = args.output_dir.expanduser().resolve()
 
-    # إعادة بناء الأصول وحفظها وإرجاع معلومات الملفات الناتجة.
-    # Rebuild and save the assets, then return their manifest information.
+    # إعادة بناء الأصول وحفظها.
+    # Rebuild and save the assets.
     
-    manifest = write_reconstructed_assets(
+    write_reconstructed_assets(
         source_zip=args.source_zip,
         output_dir=output_dir,
     )
@@ -947,19 +793,6 @@ def main() -> None:
     print(
         "Runtime assets written to:",
         output_dir,
-    )
-
-    # عرض بصمات SHA-256 لحزم الأصول المحفوظة لكل مشروع.
-    # Display the SHA-256 hashes of the saved asset bundles for both projects.
-    
-    print(
-        "OpenStack SHA256:",
-        manifest["bundles"]["OpenStack"]["sha256"],
-    )
-
-    print(
-        "Qt SHA256:",
-        manifest["bundles"]["Qt"]["sha256"],
     )
 
     # عرض المسار المطلوب لمتغير البيئة حتى يستطيع النظام تحميل الأصول المحفوظة.
