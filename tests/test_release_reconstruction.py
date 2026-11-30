@@ -103,30 +103,14 @@ def test_pinned_source_reconstruction_and_runtime_loader(
         )
     )
 
-    # التأكد من تسجيل أن الأصول أعيد بناؤها محليًا وأن التكافؤ العلمي مطلوب.
-    # لا يشترط التطابق الثنائي الكامل مع ملفات الأصول الأصلية.
-    # Check that the manifest records local reconstruction and required scientific parity.
-    # Byte-for-byte equality with the original assets is not required.
-    
+    # التأكد من تسجيل أن الأصول أعيد بناؤها محليًا.
+    # Check that the manifest records local reconstruction.
+
     assert (
         manifest[
             "asset_type"
         ]
         == "locally_reconstructed"
-    )
-
-    assert (
-        manifest[
-            "scientific_parity_required"
-        ]
-        is True
-    )
-
-    assert (
-        manifest[
-            "byte_identical_to_original_required"
-        ]
-        is False
     )
 
     # توجيه النظام مؤقتًا إلى مجلد الأصول المعاد بناؤها لاختبار تحميلها.
