@@ -664,7 +664,7 @@ def reconstruct_project_bundle(
     
     if not np.isclose(
         tau,
-        project_spec["frozen_tau"],
+        project_spec["reference_tau"],
         rtol=0.0,
         atol=1e-12,
     ):
