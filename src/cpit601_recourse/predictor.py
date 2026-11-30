@@ -179,6 +179,10 @@ def validate_project(project: str) -> str:
 # تحميل حزمة الأصول الخاصة بالمشروع بعد التحقق من بصمتها ومحتوياتها ومعلومات مصدرها.
 # Load the project asset bundle after checking its hash, contents, and source information.
 
+# COMMON - Step 02: تحميل الأصول اللازمة للتنبؤ وتقييم المعقولية التجريبية.
+# COMMON - Step 02: Load the assets needed for prediction and empirical plausibility.
+# Next research stage: src/cpit601_recourse/api.py -> run_recourse()
+
 def load_project_bundle(
     project: str,
 ) -> dict[str, Any]:
