@@ -166,7 +166,11 @@ def generate_clean_anchor_cfs(
     feature_order = get_feature_order(
         project
     )
-
+    # RQ3 - Step 02A: تطبيق قناع Strict أو Extended في الطريقة المقترحة.
+    # RQ3 - Step 02A: Apply the Strict or Extended mask in the proposed method.
+    # Next evaluation: evaluation.py -> evaluate_counterfactual_set()
+    # Later analysis: scripts/regenerate_tables.py -> build_strict_to_extended_tables()
+    
     allowed_features = get_allowed_features(
         project,
         configuration,
