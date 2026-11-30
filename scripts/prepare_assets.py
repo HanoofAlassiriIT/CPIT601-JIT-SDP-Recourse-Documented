@@ -511,50 +511,103 @@ def reconstruct_project_bundle(
         :development_end
     ].copy()
 
+    # إعداد SMOTE لمعالجة عدم التوازن بين الفئتين.
+    # يستخدم 5 جيران لإنشاء عينات اصطناعية، مع تثبيت البذرة العشوائية عند 42.
+    # Set up SMOTE to balance the two classes.
+    # Use 5 neighbors to create synthetic samples and set the random seed to 42.
+    
     smote = SMOTE(
         k_neighbors=settings["smote_k_neighbors"],
         random_state=settings["smote_random_state"],
     )
 
+    # تطبيق SMOTE على بيانات Development فقط لإنشاء عينات إضافية من الفئة الأقل عددًا.
+    # لا يتم تطبيقه على بيانات Validation أو Test لمنع تسرب البيانات.
+    # Apply SMOTE only to the Development set to create more minority class samples.
+    # Do not apply it to Validation or Test to avoid data leakage.
+    
     X_dev_smote, y_dev_smote = smote.fit_resample(
         X_dev,
         y_dev,
     )
 
+    # إعداد نموذج Random Forest للتنبؤ بالعيوب باستخدام 100 شجرة قرار.
+    # تثبيت البذرة العشوائية عند 0 واستخدام جميع أنوية المعالج المتاحة.
+    # Set up the Random Forest model to predict defects using 100 decision trees.
+    # Set the random seed to 0 and use all available CPU cores.
+    
     predictor = RandomForestClassifier(
         n_estimators=settings["rf_n_estimators"],
         random_state=settings["rf_random_state"],
         n_jobs=-1,
     )
 
+    # تدريب نموذج Random Forest باستخدام بيانات Development بعد تطبيق SMOTE.
+    # يستخدم النموذج المدرب نفسه في جميع تجارب Counterfactual Recourse.
+    # Train the Random Forest model using the Development data after SMOTE.
+    # Use the same trained model in all counterfactual recourse experiments.
+    
     predictor.fit(
         X_dev_smote,
         y_dev_smote,
     )
 
+    # اختيار السجلات الحقيقية الخالية من العيوب من مجموعة Development فقط.
+    # التصنيف CLEAN يساوي 0، ولا نستخدم العينات الاصطناعية الناتجة عن SMOTE.
+    # Select only real clean commits from the Development set.
+    # CLEAN is 0. Do not use synthetic samples from SMOTE.
+    
     X_clean = X_dev.loc[
         y_dev == settings["clean_reference_class"]
     ].copy()
 
+    # إنشاء RobustScaler لتوحيد مقاييس الخصائص وتقليل تأثير القيم المتطرفة.
+    # Create a RobustScaler to scale the features and reduce the effect of outliers.
+    
     scaler = RobustScaler()
 
+    # حساب الوسيط والمدى الربيعي لكل خاصية من بيانات Development النظيفة فقط.
+    # ثم تحويل هذه البيانات باستخدام القيم المحسوبة.
+    # Calculate the median and IQR of each feature using only clean Development data.
+    # Then scale the data using these values.
+    
     X_clean_scaled = scaler.fit_transform(
         X_clean
     )
 
+    # إعداد نموذج البحث عن أقرب 6 جيران باستخدام المسافة الإقليدية.
+    # نطلب 6 بدلًا من 5 لأن البحث داخل البيانات نفسها يتضمن السجل نفسه عادةً.
+    # Set up the model to find the 6 nearest neighbors using Euclidean distance.
+    # Request 6 instead of 5 because the search usually includes the commit itself.
+    
     loo_model = NearestNeighbors(
         n_neighbors=settings["knn_k"] + 1,
         metric=settings["knn_metric"],
     )
 
+    # تجهيز نموذج الجيران باستخدام السجلات النظيفة بعد تحويل مقاييسها.
+    # Fit the neighbor model using the scaled clean commits.
+    
     loo_model.fit(
         X_clean_scaled
     )
 
+    # حساب المسافات بين كل سجل نظيف وأقرب 6 جيران له.
+    # نحتفظ بالمسافات فقط لأن حساب العتبة لا يحتاج إلى فهارس الجيران.
+    # Find the distances from each clean commit to its 6 nearest neighbors.
+    # Keep only the distances because the threshold calculation does not need the neighbor indices.
+    
     distances, _ = loo_model.kneighbors(
         X_clean_scaled
     )
 
+    # حذف المسافة الأولى الصفرية لتطبيق Leave-One-Out.
+    # حساب متوسط المسافات إلى أقرب 5 جيران لكل سجل نظيف.
+    # استخدام المئين 99 لهذه المتوسطات لتحديد عتبة المعقولية tau.
+    # Remove the first zero distance to apply Leave-One-Out.
+    # Calculate the mean distance to the 5 nearest neighbors for each clean commit.
+    # Use the 99th percentile of these means to set the plausibility threshold tau.
+    
     tau = float(
         np.percentile(
             distances[
@@ -567,15 +620,30 @@ def reconstruct_project_bundle(
         )
     )
 
+    # إنشاء نموذج الجيران النهائي لحساب المسافة بين الاقتراحات وأقرب 5 سجلات نظيفة.
+    # يستخدم النموذج المسافة الإقليدية.
+    # Create the final neighbor model to measure the distance from candidates to the 5 nearest clean commits.
+    # The model uses Euclidean distance.
+    
     nn_model = NearestNeighbors(
         n_neighbors=settings["knn_k"],
         metric=settings["knn_metric"],
     )
 
+    # تجهيز نموذج الجيران النهائي باستخدام البيانات النظيفة بعد تحويل مقاييسها.
+    # سيستخدم هذا النموذج لاحقًا لتقييم المعقولية التجريبية للاقتراحات.
+    # Fit the final neighbor model using the scaled clean data.
+    # This model will be used later to check the empirical plausibility of candidates.
+    
     nn_model.fit(
         X_clean_scaled
     )
 
+    # التحقق من تطابق عدد سجلات Development النظيفة مع العدد المرجعي.
+    # إيقاف التنفيذ إذا كان العدد مختلفًا.
+    # Check that the number of clean Development commits matches the reference count.
+    # Stop the process if the count is different.
+    
     if len(X_clean) != project_spec[
         "expected_clean_development_rows"
     ]:
@@ -583,6 +651,11 @@ def reconstruct_project_bundle(
             f"{project} clean Development row-count mismatch."
         )
 
+    # مقارنة عتبة المعقولية المحسوبة بالعتبة المرجعية المحفوظة.
+    # السماح بفارق مطلق صغير جدًا مقداره 10 أس -12 دون سماحية نسبية.
+    # Compare the calculated plausibility threshold with the frozen reference value.
+    # Allow a very small absolute difference of 1e-12, with no relative tolerance.
+    
     if not np.isclose(
         tau,
         project_spec["frozen_tau"],
