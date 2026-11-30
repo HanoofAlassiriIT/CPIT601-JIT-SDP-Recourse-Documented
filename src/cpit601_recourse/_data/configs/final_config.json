@@ -13,7 +13,7 @@
     "total_CFs": 3
   },
   "evaluation": {
-    "internal_frozen_methods": [
+    "methods": [
       "DiCE-All",
       "DiCE-Strict",
       "Proposed-Strict",
@@ -32,7 +32,6 @@
       "robust_l1",
       "defect_probability"
     ],
-    "runtime_includes_unsuccessful_queries": true,
     "statistical_unit": "commit"
   },
   "feature_order": {
@@ -69,19 +68,6 @@
       "asawr",
       "rsawr"
     ]
-  },
-  "freeze_rules": {
-    "feature_mask_changes": false,
-    "max_changes_tuning": false,
-    "n_anchors_tuning": false,
-    "plausibility_k_changes": false,
-    "plausibility_threshold_changes": false,
-    "predictor_tuning": false,
-    "ranking_order_changes": false,
-    "test_driven_baseline_replacement": false,
-    "test_driven_method_redesign": false,
-    "test_driven_parameter_changes": false,
-    "top_k_tuning": false
   },
   "generator": {
     "anchor_pool": "real_clean_Development_commits",
@@ -152,19 +138,12 @@
     "desired_recourse_class": 0,
     "imbalance": "SMOTE_Development_only",
     "n_estimators": 100,
-    "predictor_tuning_after_freeze": false,
     "random_state": 0,
     "smote_random_state": 42,
     "training_split": "Development_only",
     "type": "RandomForestClassifier"
   },
   "protocol_version": "FINAL_CONFIG_v1",
-  "reproducibility_records": {
-    "P_no_test_audit": "results/governance/P/p_final_no_test_audit.json",
-    "decision_log": "results/validation/experiment_decision_log.csv",
-    "environment_record": "results/reproducibility/N4/section_N_randomness_reproducibility_closure.json",
-    "seed_log": "results/reproducibility/N4/n4_seed_log.csv"
-  },
   "research_scope": "Feasibility-Aware Counterfactual Recourse for Just-in-Time Software Defect Prediction",
   "semantic_validity": {
     "OpenStack_integer_like": [
