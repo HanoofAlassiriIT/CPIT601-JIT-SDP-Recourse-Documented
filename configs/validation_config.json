@@ -107,6 +107,6 @@
     ],
     "usable_core": "prediction_is_clean AND plausibility_ratio<=1 AND changed_features_subset_of_allowed_features",
     "final_usable": "usable_core AND semantic_valid",
-    "note": "Added during Validation before Method Freeze after DiCE-All audit exposed fractional values for integer-like count metrics. Applied symmetrically to all methods."
+    "note": "Added during Validation after DiCE-All audit exposed fractional values for integer-like count metrics. Applied symmetrically to all methods."
   }
 }
