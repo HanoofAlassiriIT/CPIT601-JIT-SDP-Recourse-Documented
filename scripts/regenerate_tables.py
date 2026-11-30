@@ -210,6 +210,12 @@ def build_main_results_table(
 # إعادة إنتاج المقارنة المزدوجة للتغطية بين Proposed-Strict وDiCE-Strict.
 # Regenerate paired coverage results for Proposed-Strict and DiCE-Strict.
 
+# RQ1 - Step 01: بداية تحليل السؤال البحثي الأول.
+# قراءة نتائج Proposed-Strict وDiCE-Strict المجمدة لكل مشروع.
+# RQ1 - Step 01: Start the primary usable commit coverage analysis.
+# Read the frozen Proposed-Strict and DiCE-Strict results for each project.
+# Next: src/cpit601_recourse/statistics.py -> summarize_paired_binary_outcome()
+
 def build_primary_paired_coverage_table(
     r_root,
 ):
