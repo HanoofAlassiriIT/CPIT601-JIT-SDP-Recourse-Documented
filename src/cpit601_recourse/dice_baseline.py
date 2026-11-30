@@ -212,6 +212,13 @@ def generate_dice_counterfactuals(
     # رفض أي إعداد غير مدعوم.
     # Define which features DiCE can change under Strict, Extended, or All.
     # Reject any unsupported configuration.
+
+    # RQ3 - Step 02B: تطبيق إعداد Strict أو Extended أو All في DiCE.
+    # RQ3 - Step 02B: Apply the Strict, Extended, or All configuration in DiCE.
+    # Next evaluation: evaluation.py -> evaluate_counterfactual_set()
+    # Later analysis: scripts/regenerate_tables.py
+    # Strict vs Extended: build_strict_to_extended_tables()
+    # DiCE-All results: build_main_results_table()
     
     if configuration_normalized == "strict":
         features_to_vary = get_allowed_features(
