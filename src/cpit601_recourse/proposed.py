@@ -1,7 +1,6 @@
 """Frozen clean-anchor counterfactual generator."""
 
 from itertools import combinations
-import time
 
 import numpy as np
 import pandas as pd
@@ -38,11 +37,6 @@ def generate_clean_anchor_cfs(
     Scientific settings are loaded from FINAL_CONFIG rather than
     exposed as tunable runtime parameters.
     """
-
-    # تسجيل وقت بداية عملية التوليد لحساب زمن التنفيذ لاحقًا.
-    # Record the start time to measure the generation runtime later.
-    
-    start_time = time.perf_counter()
 
     # تحميل الإعدادات النهائية واستخراج إعدادات الخوارزمية المقترحة.
     # التأكد من أن إعدادات التوليد مخزنة في قاموس.
@@ -405,15 +399,11 @@ def generate_clean_anchor_cfs(
     # Handle the case where no candidates are generated from the anchors.
     
     if n_candidates_generated == 0:
-        runtime_seconds = (
-            time.perf_counter()
-            - start_time
-        )
 
-        # إرجاع جدول اقتراحات فارغ ومعلومات تشخيصية بأعداد المرشحين تساوي صفرًا.
-        # تسجيل عدد السجلات المرجعية التي تم فحصها وزمن التنفيذ.
+        # إرجاع جدول اقتراحات فارغ وتسجيل أعداد المرشحين بقيمة صفر.
+        # تسجيل عدد السجلات المرجعية التي تم فحصها.
         # Return an empty candidate table and zero candidate counts.
-        # Record the number of examined anchors and the generation runtime.
+        # Record the number of examined anchors.
         
         return {
             "counterfactuals": pd.DataFrame(),
@@ -427,9 +417,6 @@ def generate_clean_anchor_cfs(
                 "n_plausible_all": 0,
                 "n_valid_and_plausible": 0,
                 "n_returned": 0,
-                "runtime_seconds": float(
-                    runtime_seconds
-                ),
             },
         }
 
@@ -691,14 +678,6 @@ def generate_clean_anchor_cfs(
             )
         )
 
-    # حساب الزمن المستغرق في عملية توليد المرشحين وتقييمهم وترتيبهم.
-    # Calculate the time spent generating, evaluating, and ranking candidates.
-    
-    runtime_seconds = (
-        time.perf_counter()
-        - start_time
-    )
-
     # تسجيل أعداد السجلات المرجعية والمرشحين في مراحل التوليد والتقييم المختلفة.
     # Record anchor and candidate counts at different stages of generation and evaluation.
     
@@ -725,9 +704,6 @@ def generate_clean_anchor_cfs(
             len(
                 counterfactuals
             )
-        ),
-        "runtime_seconds": float(
-            runtime_seconds
         ),
     }
 
