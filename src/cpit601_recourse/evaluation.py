@@ -581,6 +581,16 @@ def evaluate_semantic_validity(
 # Evaluate all candidates using the same evaluation rules.
 # Return the results for each candidate and a summary for the original commit.
 
+# COMMON - Step 05: تقييم جميع الاقتراحات باستخدام المعايير الموحدة.
+# تنتج هذه الخطوة حقول النجاح والجودة المستخدمة في الأسئلة البحثية الثلاثة.
+# COMMON - Step 05: Evaluate candidates using the same evaluation criteria.
+# This step produces success and quality fields for all three research questions.
+# RQ1: Commit-level success and coverage.
+# RQ2: Quality of the best usable candidates.
+# RQ3: Success under different intervention masks.
+# Next analysis stage: scripts/regenerate_tables.py
+# The analysis requires frozen experimental CSV results.
+
 def evaluate_counterfactual_set(
     query,
     candidate_features,
@@ -1176,6 +1186,11 @@ def evaluate_counterfactual_set(
 
     # اعتبار الاقتراح قابلًا للاستخدام إذا اجتاز شروط Usable Core والصلاحية الدلالية.
     # A candidate is usable if it passes Usable Core and semantic validity.
+
+        # COMMON - Step 05.1: تحديد الاقتراحات التي اجتازت جميع شروط قابلية الاستخدام.
+    # تستخدم هذه النتيجة في الأسئلة البحثية الثلاثة.
+    # COMMON - Step 05.1: Identify candidates that pass all usability checks.
+    # This result is used in RQ1, RQ2, and RQ3.
     
     usable = (
         usable_core
@@ -1409,6 +1424,13 @@ def evaluate_counterfactual_set(
     # Use the number of changes, PR, robust L1, and defect probability in this order.
     
     if len(usable_results) > 0:
+
+        # COMMON - Step 05.2: ترتيب الاقتراحات القابلة للاستخدام لاختيار الأفضل.
+        # هذه المقاييس تشكل أساس تحليل الجودة في RQ2.
+        # COMMON - Step 05.2: Rank usable candidates to select the best one.
+        # These metrics form the basis of the RQ2 quality analysis.
+        # Analysis: scripts/regenerate_tables.py -> build_primary_paired_quality_table()
+        
         usable_results = usable_results.sort_values(
             by=[
                 "n_changed_features",
@@ -1480,6 +1502,13 @@ def evaluate_counterfactual_set(
                 
                 # اعتبار السجل ناجحًا إذا وجد اقتراح واحد قابل للاستخدام على الأقل.
                 # Mark the commit as successful if it has at least one usable candidate.
+
+                # COMMON - Step 05.3: تحديد نجاح Recourse على مستوى Commit.
+                # يستخدم هذا الحقل لحساب التغطية في RQ1 ومقارنة الإعدادات في RQ3.
+                # COMMON - Step 05.3: Determine recourse success at commit level.
+                # This field supports coverage in RQ1 and mask comparison in RQ3.
+                # RQ1: scripts/regenerate_tables.py -> build_primary_paired_coverage_table()
+                # RQ3: scripts/regenerate_tables.py -> build_strict_to_extended_tables()
                 
                 "success": bool(
                     usable.any()
