@@ -19,6 +19,13 @@ from .data import get_feature_order
 # تحديد الخصائص المسموح بتغييرها حسب المشروع ونوع قيود التدخل.
 # Return the features that can be changed for the selected project and configuration.
 
+# RQ3 - Step 01: تحديد الخصائص المسموح بتغييرها حسب إعداد التدخل.
+# تستخدم هذه الدالة أيضًا في المقارنة الأساسية لـRQ1 وRQ2.
+# RQ3 - Step 01: Define the features allowed to change under each intervention mask.
+# This function also supports the primary comparison in RQ1 and RQ2.
+# Configuration: src/cpit601_recourse/_data/configs/final_config.json
+# Next: RQ3 - Step 02 in proposed.py and dice_baseline.py
+
 def get_allowed_features(
     project: str,
     configuration: str,
