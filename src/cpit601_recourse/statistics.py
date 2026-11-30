@@ -480,6 +480,11 @@ def summarize_paired_binary_outcome(
 # تجهيز مقارنة مزدوجة لمقاييس أفضل اقتراح قابل للاستخدام في السجلات التي نجحت فيها الطريقتان.
 # Build paired quality results for commits where both methods found a usable candidate.
 
+# RQ2 - Step 03: اختيار السجلات التي نجحت فيها الطريقتان وتجهيز فروق الجودة.
+# RQ2 - Step 03: Select both-success commits and prepare paired quality differences.
+# Next: Return to scripts/regenerate_tables.py -> build_primary_paired_quality_table()
+# Then: RQ2 - Step 04 in statistics.py -> summarize_paired_quality()
+
 def build_both_success_quality_pairs(
     proposed_commit_results,
     dice_commit_results,
@@ -699,6 +704,10 @@ def build_both_success_quality_pairs(
 # حساب فترة ثقة 95% لوسيط الفروق المزدوجة باستخدام Bootstrap.
 # Calculate a 95% confidence interval for the median paired difference using bootstrap.
 
+# RQ2 - Step 04A: حساب فترة الثقة لوسيط فروق الجودة.
+# RQ2 - Step 04A: Calculate the confidence interval for the median quality difference.
+# Return to: summarize_paired_quality()
+
 def _paired_bootstrap_median_ci(
     differences,
     seed=42,
@@ -804,6 +813,10 @@ def _paired_bootstrap_median_ci(
 # حساب حجم الأثر للمقارنات المزدوجة باستخدام الارتباط الرتبي الثنائي.
 # Calculate the effect size using matched-pairs rank-biserial correlation.
 
+# RQ2 - Step 04B: حساب حجم الأثر لفروق الجودة المزدوجة.
+# RQ2 - Step 04B: Calculate the effect size of paired quality differences.
+# Return to: summarize_paired_quality()
+
 def _matched_pairs_rank_biserial(
     differences,
 ):
@@ -884,6 +897,11 @@ def _matched_pairs_rank_biserial(
 
 # تصحيح القيم الاحتمالية لمجموعة الاختبارات باستخدام طريقة Holm.
 # Adjust a family of p-values using the Holm method.
+
+# RQ2 - Step 05: تصحيح القيم الاحتمالية لمجموعة اختبارات الجودة.
+# RQ2 - Step 05: Adjust p-values across the quality test family.
+# Return to: summarize_paired_quality()
+# Next: scripts/regenerate_tables.py -> write_regenerated_tables()
 
 def _holm_adjust(
     p_values,
@@ -977,6 +995,13 @@ def _holm_adjust(
 # حساب الوسيط وفترة الثقة واختبار Wilcoxon وحجم الأثر وتصحيح Holm.
 # Perform paired statistical analysis of quality metrics across projects.
 # Calculate medians, confidence intervals, Wilcoxon tests, effect sizes, and Holm adjustments.
+
+# RQ2 - Step 04: مقارنة مقاييس الجودة الأربعة باستخدام التحليل المزدوج.
+# RQ2 - Step 04: Compare the four quality metrics using paired analysis.
+# Statistical test: Wilcoxon signed-rank test.
+# Confidence interval: _paired_bootstrap_median_ci()
+# Effect size: _matched_pairs_rank_biserial()
+# Next: RQ2 - Step 05 in this file -> _holm_adjust()
 
 def summarize_paired_quality(
     project_pairs,
