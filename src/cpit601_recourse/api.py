@@ -242,15 +242,6 @@ def run_recourse(
             + configuration_name
         )
 
-        # استخراج زمن تنفيذ الخوارزمية المقترحة من المعلومات التشخيصية.
-        # Get the proposed generation runtime from the diagnostics.
-        
-        runtime_seconds = float(
-            diagnostics[
-                "runtime_seconds"
-            ]
-        )
-
         # تسجيل العدد الإجمالي للمرشحين الناتجين قبل التصفية والترتيب.
         # استخدام NaN للبذرة العشوائية لأن الطريقة المقترحة لا تعتمد على توليد عشوائي.
         # Record the total number of generated candidates before filtering and ranking.
@@ -349,7 +340,6 @@ def run_recourse(
             method_name=method_name,
             configuration=configuration_name,
             commit_id=commit_id,
-            runtime_seconds=runtime_seconds,
             candidate_count=candidate_count,
             seed=seed,
         )
@@ -594,7 +584,6 @@ def run_recourse(
                 cf_evaluation
             )
         ),
-        "runtime_seconds": runtime_seconds,
 
         # إضافة قائمة الاقتراحات بعد تقييمها والمعلومات التشخيصية إلى المخرجات.
         # Add the evaluated candidates and diagnostic information to the output.
