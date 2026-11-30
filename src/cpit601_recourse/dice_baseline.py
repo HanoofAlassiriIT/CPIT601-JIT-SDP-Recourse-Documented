@@ -1,7 +1,5 @@
 """Frozen seeded DiCE counterfactual-generation wrapper."""
 
-import time
-
 import pandas as pd
 
 from .config import load_final_config
@@ -241,11 +239,6 @@ def generate_dice_counterfactuals(
         + query_position
     )
 
-    # تسجيل وقت بداية عملية توليد الاقتراحات لحساب زمن التنفيذ.
-    # Record the start time to measure the counterfactual generation runtime.
-    
-    start_time = time.perf_counter()
-
     # تهيئة متغيرات تسجيل الأخطاء التي قد تحدث أثناء توليد الاقتراحات.
     # Prepare variables to record errors during counterfactual generation.
     
@@ -289,14 +282,6 @@ def generate_dice_counterfactuals(
             error
         )
         raw_cfs = None
-
-    # حساب الزمن المستغرق في استدعاء DiCE واستخراج نتائجه أو معالجة خطأ التوليد.
-    # Calculate the time spent calling DiCE and getting its results or handling a generation error.
-    
-    runtime_seconds = (
-        time.perf_counter()
-        - start_time
-    )
 
     # إنشاء جدول اقتراحات فارغ يحتوي على أسماء الخصائص المطلوبة إذا لم تعد DiCE أي اقتراحات.
     # Create an empty candidate table with the required feature names if DiCE returns no candidates.
@@ -344,8 +329,8 @@ def generate_dice_counterfactuals(
         and not no_cf_found
     )
 
-    # تسجيل البذرة العشوائية ونتائج الأخطاء وعدد الاقتراحات الناتجة وزمن التنفيذ.
-    # Record the random seed, error details, number of generated candidates, and runtime.
+    # تسجيل البذرة العشوائية ونتائج الأخطاء وعدد الاقتراحات الناتجة.
+    # Record the random seed, error details, and number of generated candidates.
     
     diagnostics = {
         "seed": int(
@@ -365,9 +350,6 @@ def generate_dice_counterfactuals(
             len(
                 counterfactuals
             )
-        ),
-        "runtime_seconds": float(
-            runtime_seconds
         ),
     }
 
