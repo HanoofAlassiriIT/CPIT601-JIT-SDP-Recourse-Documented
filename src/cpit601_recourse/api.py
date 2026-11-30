@@ -303,15 +303,6 @@ def run_recourse(
             + configuration_name
         )
 
-        # استخراج زمن توليد اقتراحات DiCE من المعلومات التشخيصية.
-        # Get the DiCE generation runtime from the diagnostics.
-        
-        runtime_seconds = float(
-            diagnostics[
-                "runtime_seconds"
-            ]
-        )
-
         # تسجيل عدد الاقتراحات الناتجة من DiCE والبذرة المستخدمة في عملية التوليد.
         # Record the number of DiCE candidates and the random seed used for generation.
         
