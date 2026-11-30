@@ -1,11 +1,11 @@
-"""Regenerate manuscript tables from frozen raw result files."""
+"""Regenerate manuscript tables from raw result files."""
 
 from pathlib import Path
 
 import pandas as pd
 
-# إعادة إنتاج جدول النتائج الرئيسي من نتائج السجلات المجمدة.
-# Regenerate the main results table from frozen commit-level results.
+# إعادة إنتاج جدول النتائج الرئيسي من نتائج السجلات.
+# Regenerate the main results table from commit-level results.
 
 # RQ1 and RQ3: إعادة إنتاج نتائج التغطية الأساسية ونتائج DiCE-All الثانوية.
 # RQ1 and RQ3: Regenerate primary coverage and secondary DiCE-All results.
@@ -23,8 +23,8 @@ def build_main_results_table(
         r_root
     )
 
-    # تحديد ملفات النتائج المجمدة لكل مشروع وطريقة مستخدمة في الجدول الرئيسي.
-    # Select the frozen result files for each project and method in the main table.
+    # تحديد ملفات النتائج لكل مشروع وطريقة مستخدمة في الجدول الرئيسي.
+    # Select the result files for each project and method in the main table.
     
     inputs = [
         (
@@ -81,7 +81,7 @@ def build_main_results_table(
     for project, method, path in inputs:
         if not path.exists():
             raise FileNotFoundError(
-                f"Missing frozen raw result: {path}"
+                f"Missing raw result: {path}"
             )
 
         # قراءة نتائج السجلات مع المحافظة على الدقة العددية للقيم المحفوظة.
@@ -215,9 +215,9 @@ def build_main_results_table(
 # Regenerate paired coverage results for Proposed-Strict and DiCE-Strict.
 
 # RQ1 - Step 01: بداية تحليل السؤال البحثي الأول.
-# قراءة نتائج Proposed-Strict وDiCE-Strict المجمدة لكل مشروع.
+# قراءة نتائج Proposed-Strict وDiCE-Strict لكل مشروع.
 # RQ1 - Step 01: Start the primary usable commit coverage analysis.
-# Read the frozen Proposed-Strict and DiCE-Strict results for each project.
+# Read the Proposed-Strict and DiCE-Strict results for each project.
 # Next: src/cpit601_recourse/statistics.py -> summarize_paired_binary_outcome()
 
 def build_primary_paired_coverage_table(
@@ -225,15 +225,15 @@ def build_primary_paired_coverage_table(
 ):
     """Build Proposed-Strict vs DiCE-Strict paired coverage statistics."""
 
-    # استيراد دالة حساب التغطية وفرق التغطية وفترة الثقة واختبار McNemar.
-    # Import the function for coverage, coverage difference, confidence interval, and McNemar test.
+    # استيراد دالة حساب التغطية وفرق التغطية.
+    # Import the function for coverage and coverage difference.
 
     from cpit601_recourse.statistics import (
         summarize_paired_binary_outcome,
     )
 
-    # تجهيز مسار مجلد النتائج المجمدة.
-    # Prepare the frozen results directory path.
+    # تجهيز مسار مجلد النتائج.
+    # Prepare the results directory path.
 
     r_root = Path(
         r_root
@@ -282,14 +282,12 @@ def build_primary_paired_coverage_table(
             float_precision="round_trip",
         )
 
-        # إجراء المقارنة المزدوجة باستخدام البذرة 42 و100000 عينة Bootstrap.
-        # Run the paired comparison using seed 42 and 100000 bootstrap samples.
+        # حساب التغطية وفرق التغطية للطريقتين على السجلات نفسها.
+        # Calculate coverage for both methods and coverage difference on the same commits.
 
         summary = summarize_paired_binary_outcome(
             proposed,
             dice,
-            bootstrap_seed=42,
-            bootstrap_replicates=100000,
         )
 
         # إضافة اسم المشروع ونتائج المقارنة إلى القائمة.
@@ -315,9 +313,9 @@ def build_primary_paired_coverage_table(
 # Regenerate the paired quality comparison of the best usable candidates.
 
 # RQ2 - Step 01: بداية تحليل السؤال البحثي الثاني.
-# تجهيز نتائج السجلات والاقتراحات المجمدة للمقارنة بين الطريقتين.
+# تجهيز نتائج السجلات والاقتراحات للمقارنة بين الطريقتين.
 # RQ2 - Step 01: Start the recourse quality analysis.
-# Prepare frozen commit-level and candidate-level results for both methods.
+# Prepare commit-level and candidate-level results for both methods.
 # Next: RQ2 - Step 02 in this file -> prepare_quality_commit_table()
 
 def build_primary_paired_quality_table(
@@ -334,8 +332,8 @@ def build_primary_paired_quality_table(
         summarize_paired_quality,
     )
 
-    # تجهيز مسار مجلد النتائج المجمدة.
-    # Prepare the frozen results directory path.
+    # تجهيز مسار مجلد النتائج.
+    # Prepare the results directory path.
 
     r_root = Path(
         r_root
@@ -365,8 +363,8 @@ def build_primary_paired_quality_table(
             "defect_probability",
     }
 
-    # تجهيز نتائج أفضل اقتراح قابل للاستخدام لكل سجل من النتائج المجمدة.
-    # Prepare the best usable candidate results for each commit from frozen data.
+    # تجهيز نتائج أفضل اقتراح قابل للاستخدام لكل سجل من النتائج.
+    # Prepare the best usable candidate results for each commit from data.
 
     # RQ2 - Step 02: اختيار أفضل اقتراح قابل للاستخدام لكل سجل حسب الترتيب الموحد.
     # RQ2 - Step 02: Select the best usable candidate for each commit using the common ranking.
@@ -526,13 +524,11 @@ def build_primary_paired_quality_table(
             dice,
         )
 
-    # إجراء التحليل الإحصائي للجودة باستخدام البذرة 42 و100000 عينة Bootstrap.
-    # Run the quality analysis using seed 42 and 100000 bootstrap samples.
+    # حساب وسيط مقاييس الجودة للسجلات ذات النجاح المشترك.
+    # Calculate median quality metrics for both-success commits.
 
     return summarize_paired_quality(
         project_pairs,
-        bootstrap_seed=42,
-        bootstrap_replicates=100000,
     )
 
 
@@ -818,9 +814,9 @@ def _build_strict_to_extended_transition(
 # Regenerate Strict-to-Extended transition and summary tables for each method and project.
 
 # RQ3 - Step 03: بداية تحليل أثر توسيع قناع التدخل من Strict إلى Extended.
-# قراءة النتائج المجمدة لكل طريقة ومشروع.
+# قراءة النتائج لكل طريقة ومشروع.
 # RQ3 - Step 03: Start the analysis of expanding the intervention mask.
-# Read frozen Strict and Extended results for each method and project.
+# Read Strict and Extended results for each method and project.
 # Next: RQ3 - Step 04 in this file -> _build_strict_to_extended_transition()
 
 def build_strict_to_extended_tables(
@@ -828,8 +824,8 @@ def build_strict_to_extended_tables(
 ):
     """Build secondary Strict-to-Extended transition and summary tables."""
 
-    # تجهيز مسار مجلد النتائج المجمدة.
-    # Prepare the frozen results directory path.
+    # تجهيز مسار مجلد النتائج.
+    # Prepare the results directory path.
 
     r_root = Path(
         r_root
@@ -1167,16 +1163,16 @@ def write_regenerated_tables(
         "main_results.csv":
             main_results,
 
-        # RQ1 - Step 05: تحديد جدول نتائج التغطية المزدوجة لحفظه.
-        # RQ1 - Step 05: Select the paired coverage table for export.
+        # RQ1 - Step 04: تحديد جدول نتائج التغطية المزدوجة لحفظه.
+        # RQ1 - Step 04: Select the paired coverage table for export.
         # Output: primary_paired_coverage.csv
         # Manuscript: Section 5.1 and Table 6 (coverage results).
         
         "primary_paired_coverage.csv":
             paired_coverage,
 
-        # RQ2 - Step 06: تحديد جدول نتائج تحليل الجودة لحفظه.
-        # RQ2 - Step 06: Select the paired quality table for export.
+        # RQ2 - Step 05: تحديد جدول نتائج تحليل الجودة لحفظه.
+        # RQ2 - Step 05: Select the paired quality table for export.
         # Output: primary_paired_quality.csv
         # Manuscript: Section 5.2 and Table 7 (descriptive quality results).
         
@@ -1243,17 +1239,17 @@ def _parse_args():
 
     parser = argparse.ArgumentParser(
         description=(
-            "Regenerate manuscript tables from frozen raw result files."
+            "Regenerate manuscript tables from raw result files."
         )
     )
 
-    # طلب مسار مجلد النتائج المجمدة؛ نحتفظ باسم الخيار للتوافق مع أوامر التشغيل السابقة.
-    # Require the frozen results directory. Keep the option name compatible with earlier commands.
+    # طلب مسار مجلد النتائج؛ نحتفظ باسم الخيار للتوافق مع أوامر التشغيل السابقة.
+    # Require the results directory. Keep the option name compatible with earlier commands.
 
     parser.add_argument(
         "--r-root",
         required=True,
-        help="Path to the frozen results directory.",
+        help="Path to the results directory.",
     )
 
     # طلب مسار مجلد حفظ الجداول المعاد إنتاجها.
