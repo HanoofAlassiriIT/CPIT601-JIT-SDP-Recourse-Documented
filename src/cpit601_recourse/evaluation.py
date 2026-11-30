@@ -588,7 +588,6 @@ def evaluate_counterfactual_set(
     method_name: str,
     configuration: str,
     commit_id=None,
-    runtime_seconds=np.nan,
     candidate_count=np.nan,
     seed=np.nan,
     rtol: float = 1e-6,
@@ -746,7 +745,10 @@ def evaluate_counterfactual_set(
                     "best_plausibility_ratio": np.nan,
                     "best_robust_l1": np.nan,
                     "best_defect_probability": np.nan,
-                    "runtime_seconds": runtime_seconds,
+
+                # تسجيل عدد المرشحين والبذرة العشوائية لأغراض التشخيص.
+                # Record the candidate count and random seed for analysis.
+                    
                     "candidate_count": candidate_count,
                     "seed": seed,
                 }
