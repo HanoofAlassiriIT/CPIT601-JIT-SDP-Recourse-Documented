@@ -666,6 +666,9 @@ def reconstruct_project_bundle(
             f"{project} frozen tau mismatch."
         )
 
+    # تجميع النموذج المدرب والبيانات النظيفة وأدوات حساب المعقولية في حزمة واحدة.
+    # Collect the trained model, clean data, and plausibility tools in one bundle.
+    
     bundle = {
         "bundle_format_version": spec[
             "bundle_format_version"
@@ -675,6 +678,10 @@ def reconstruct_project_bundle(
         "X_clean": X_clean,
         "scaler": scaler,
         "nn_model": nn_model,
+        
+        # حفظ بصمة الإعدادات واسم وبصمة نقطة الحفظ الأصلية لتتبع مصدر الأصول.
+        # Store the configuration hash, checkpoint name, and checkpoint hash to track the asset source.
+        
         "final_config_sha256": spec[
             "final_config_sha256"
         ],
@@ -690,15 +697,24 @@ def reconstruct_project_bundle(
         ],
     }
 
+    # إرجاع حزمة الأصول والخصائص التنبؤية الكاملة وعتبة المعقولية المحسوبة.
+    # Return the asset bundle, the full prediction feature data, and the calculated plausibility threshold.
+    
     return bundle, X, tau
-
-
+    
+# حساب بصمة SHA-256 لملف محفوظ للتحقق من سلامة محتواه.
+# Calculate the SHA-256 hash of a saved file to check its integrity.
 
 def sha256_file(
     path: Path,
 ) -> str:
     hasher = hashlib.sha256()
 
+    # فتح الملف للقراءة بصيغة ثنائية وقراءته على أجزاء حجم كل منها 1 MiB.
+    # يساعد ذلك على حساب البصمة دون تحميل الملف كاملًا في الذاكرة.
+    # Open the file in binary mode and read it in 1 MiB chunks.
+    # This helps calculate the hash without loading the whole file into memory.
+    
     with path.open(
         "rb"
     ) as stream:
@@ -709,13 +725,21 @@ def sha256_file(
 
             if not chunk:
                 break
-
+                
+            # تحديث حساب البصمة باستخدام الجزء الحالي من الملف.
+            # Update the hash calculation using the current file chunk.
+            
             hasher.update(
                 chunk
             )
 
+    # إرجاع بصمة الملف النهائية بصيغة نصية سداسية عشرية.
+    # Return the final file hash as a hexadecimal string.
+    
     return hasher.hexdigest()
 
+# إعادة بناء أصول OpenStack وQt وحفظها مع ملف يوضح معلوماتها وبصماتها.
+# Rebuild and save the OpenStack and Qt assets with a manifest that records their details and hashes.
 
 def write_reconstructed_assets(
     source_zip: Path | None,
@@ -723,6 +747,9 @@ def write_reconstructed_assets(
 ) -> dict:
     spec = load_reconstruction_spec()
 
+    # إنشاء مجلد لحفظ الأصول التجريبية إذا لم يكن موجودًا.
+    # Create a directory for the experimental assets if it does not exist.
+    
     output_dir.mkdir(
         parents=True,
         exist_ok=True,
@@ -730,11 +757,19 @@ def write_reconstructed_assets(
 
     records = {}
 
+    # تحديد اسم ملف الأصول الخاص بكل مشروع.
+    # Define the asset file name for each project.
+    
     filenames = {
         "OpenStack": "openstack.joblib",
         "Qt": "qt.joblib",
     }
 
+    # إعادة بناء أصول كل مشروع باستخدام البيانات والإعدادات المرجعية.
+    # نحتاج هنا إلى حزمة الأصول وعتبة المعقولية فقط، لذلك نتجاهل X.
+    # Rebuild each project's assets using the reference data and settings.
+    # Keep the asset bundle and plausibility threshold, and ignore X.
+    
     for project, filename in filenames.items():
         bundle, _, tau = reconstruct_project_bundle(
             source_zip=source_zip,
@@ -746,12 +781,20 @@ def write_reconstructed_assets(
             / filename
         )
 
+        # حفظ حزمة الأصول في ملف Joblib باستخدام مستوى ضغط 3.
+        # Save the asset bundle to a Joblib file using compression level 3.
+        
         joblib.dump(
             bundle,
             output_path,
             compress=3,
         )
 
+        # تسجيل اسم ملف الأصول وحجمه وبصمته وبصمة البيانات وعتبة المعقولية.
+        # تسجيل بصمة حزمة الأصول الأصلية للمقارنة وتتبع المصدر.
+        # Record the asset file name, size, hash, dataset hash, and plausibility threshold.
+        # Keep the original bundle hash for reference and traceability.
+        
         records[
             project
         ] = {
@@ -777,6 +820,11 @@ def write_reconstructed_assets(
             ],
         }
 
+    # إنشاء سجل يوضح مصدر الأصول المعاد بناؤها وإعداداتها ومعلومات التحقق منها.
+    # نشترط التكافؤ العلمي، لكن لا نشترط تطابق الملفات الأصلية والجديدة على مستوى البايت.
+    # Create a manifest with the source, settings, and verification details of the rebuilt assets.
+    # Require scientific parity, but do not require the original and rebuilt files to have identical bytes.
+    
     manifest = {
         "manifest_version": "1.0",
         "asset_type": "locally_reconstructed",
@@ -796,6 +844,9 @@ def write_reconstructed_assets(
         / "reconstructed_asset_manifest.json"
     )
 
+    # حفظ معلومات الأصول في ملف JSON منظم باستخدام ترميز UTF-8.
+    # Save the asset information in a formatted JSON file using UTF-8 encoding.
+
     manifest_path.write_text(
         json.dumps(
             manifest,
@@ -808,6 +859,8 @@ def write_reconstructed_assets(
 
     return manifest
 
+# قراءة خيارات تشغيل البرنامج من سطر الأوامر.
+# Read the program options from the command line.
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
@@ -817,6 +870,11 @@ def parse_args() -> argparse.Namespace:
         )
     )
 
+    # السماح بتحديد أرشيف محلي اختياري للبيانات.
+    # إذا لم يتم تحديده، تُحمّل البيانات من مستودع PyExplainer المثبت.
+    # Allow the user to provide an optional local dataset archive.
+    # If no archive is given, download the data from the pinned PyExplainer repository.
+    
     parser.add_argument(
         "--source-zip",
         type=Path,
@@ -829,6 +887,9 @@ def parse_args() -> argparse.Namespace:
         ),
     )
 
+    # تحديد مجلد إلزامي لحفظ الأصول المعاد بناؤها.
+    # Require an output directory for the rebuilt assets.
+    
     parser.add_argument(
         "--output-dir",
         type=Path,
@@ -841,10 +902,17 @@ def parse_args() -> argparse.Namespace:
 
     return parser.parse_args()
 
+# إدارة عملية التحقق من البيانات وإعادة بناء الأصول وحفظها.
+# Manage dataset verification, asset reconstruction, and saving.
 
 def main() -> None:
     args = parse_args()
 
+    # التحقق من بيانات الأرشيف المحلي إذا تم تحديده.
+    # وإلا يتم التحقق من البيانات المحملة من المصدر الرسمي.
+    # Verify the local archive if one is provided.
+    # Otherwise, verify the datasets from the official source.
+    
     if args.source_zip is not None:
         validate_source_zip(
             source_zip=args.source_zip,
@@ -856,8 +924,14 @@ def main() -> None:
 
         validate_upstream_sources()
 
+    # تحويل مسار مجلد المخرجات إلى مسار كامل على الجهاز.
+    # Convert the output directory path to a full path on the computer.
+    
     output_dir = args.output_dir.expanduser().resolve()
 
+    # إعادة بناء الأصول وحفظها وإرجاع معلومات الملفات الناتجة.
+    # Rebuild and save the assets, then return their manifest information.
+    
     manifest = write_reconstructed_assets(
         source_zip=args.source_zip,
         output_dir=output_dir,
@@ -869,6 +943,9 @@ def main() -> None:
         output_dir,
     )
 
+    # عرض بصمات SHA-256 لحزم الأصول المحفوظة لكل مشروع.
+    # Display the SHA-256 hashes of the saved asset bundles for both projects.
+    
     print(
         "OpenStack SHA256:",
         manifest["bundles"]["OpenStack"]["sha256"],
@@ -879,6 +956,9 @@ def main() -> None:
         manifest["bundles"]["Qt"]["sha256"],
     )
 
+    # عرض المسار المطلوب لمتغير البيئة حتى يستطيع النظام تحميل الأصول المحفوظة.
+    # Show the environment variable path so the system can load the saved assets.
+    
     print()
     print(
         "Set CPIT601_RUNTIME_ASSET_DIR to:"
@@ -888,6 +968,8 @@ def main() -> None:
         output_dir
     )
 
+# تشغيل الدالة الرئيسية عند تنفيذ هذا الملف مباشرة، وليس عند استيراده.
+# Run the main function when this file is executed directly, not when it is imported.
 
 if __name__ == "__main__":
     main()
