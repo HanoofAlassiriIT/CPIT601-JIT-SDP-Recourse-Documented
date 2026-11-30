@@ -1,152 +1,22 @@
-"""Statistical utilities for frozen commit-level recourse results."""
+"""Descriptive statistics for commit-level recourse results."""
 
 import numpy as np
 import pandas as pd
 
-from scipy.stats import binomtest
-
-# حساب فترة ثقة 95% لمتوسط الفروق بين النتائج المزدوجة باستخدام Bootstrap.
-# Calculate a 95% confidence interval for the mean paired difference using bootstrap.
-
-# RQ1 - Step 03: حساب فترة الثقة لفرق التغطية بين الطريقتين.
-# RQ1 - Step 03: Calculate the confidence interval for the coverage difference.
-# Next: Return to summarize_paired_binary_outcome() for RQ1 - Step 04.
-
-def _paired_bootstrap_mean_ci(
-    differences,
-    seed=42,
-    replicates=100000,
-    confidence=0.95,
-    batch_size=5000,
-):
-    """Paired bootstrap confidence interval for a mean difference."""
-
-    # تحويل الفروق بين نتائج الطريقتين إلى مصفوفة عددية عشرية.
-    # Convert the paired differences into an array of float values.
-    
-    values = np.asarray(
-        differences,
-        dtype=float,
-    )
-
-    # التأكد من أن الفروق مخزنة في مصفوفة أحادية البعد وغير فارغة.
-    # Check that the differences form a non-empty one-dimensional array.
-    
-    if values.ndim != 1 or len(values) == 0:
-        raise ValueError(
-            "differences must be a non-empty one-dimensional array."
-        )
-
-    # التأكد من أن عدد عينات Bootstrap أكبر من صفر.
-    # Check that the number of bootstrap samples is greater than zero.
-    
-    if replicates <= 0:
-        raise ValueError(
-            "replicates must be positive."
-        )
-
-    # إنشاء مولد للأعداد العشوائية باستخدام البذرة المحددة، وقيمتها الافتراضية 42.
-    # Create a random number generator using the given seed, which is 42 by default.
-    
-    rng = np.random.default_rng(
-        seed
-    )
-
-    # إنشاء مصفوفة لتخزين متوسط الفروق الناتج من كل عينة Bootstrap.
-    # Create an array to store the mean difference from each bootstrap sample.
-    
-    bootstrap_means = np.empty(
-        replicates,
-        dtype=float,
-    )
-
-    # إنشاء عينات Bootstrap على دفعات حتى الوصول إلى العدد المطلوب.
-    # حجم الدفعة الافتراضي 5000 عينة لتقليل استهلاك الذاكرة.
-    # Create bootstrap samples in batches until the required number is reached.
-    # Use a default batch size of 5000 to reduce memory use.
-    
-    completed = 0
-
-    while completed < replicates:
-        current_batch = min(
-            batch_size,
-            replicates - completed,
-        )
-
-        # اختيار مواقع الفروق عشوائيًا مع السماح بتكرار اختيار الموقع نفسه.
-        # تحتوي كل عينة على عدد فروق يساوي عدد السجلات الأصلية.
-        # Randomly select difference indices with replacement.
-        # Each sample has the same size as the original paired data.
-        
-        indices = rng.integers(
-            0,
-            len(values),
-            size=(
-                current_batch,
-                len(values),
-            ),
-        )
-
-        # استخراج الفروق المختارة وحساب متوسط كل عينة على حدة.
-        # تخزين المتوسطات في المواقع المخصصة للدفعة الحالية.
-        # Get the selected differences and calculate the mean of each sample.
-        # Store the means in the positions for the current batch.
-        
-        bootstrap_means[
-            completed:completed + current_batch
-        ] = values[
-            indices
-        ].mean(
-            axis=1
-        )
-
-        # تحديث عدد العينات التي تم إنشاؤها وحساب متوسطاتها.
-        # Update the number of completed bootstrap samples.
-        
-        completed += current_batch
-
-    # حساب مستوى الخطأ وتحديد الحدين السفلي والعلوي لفترة الثقة.
-    # عند مستوى ثقة 95% نستخدم المئين 2.5 والمئين 97.5.
-    # Calculate alpha and the lower and upper confidence limits.
-    # For a 95% confidence interval, use the 2.5th and 97.5th percentiles.
-    
-    alpha = 1.0 - confidence
-
-    lower = np.quantile(
-        bootstrap_means,
-        alpha / 2.0,
-    )
-
-    upper = np.quantile(
-        bootstrap_means,
-        1.0 - alpha / 2.0,
-    )
-
-    # إرجاع الحد السفلي والحد العلوي لفترة الثقة بصيغة عددية عشرية.
-    # Return the lower and upper confidence limits as float values.
-    
-    return float(
-        lower
-    ), float(
-        upper
-    )
-
 # مقارنة نجاح الطريقتين باستخدام النتائج المرتبطة بمعرفات السجلات نفسها.
-# حساب نسبة التغطية وفرق التغطية وفترة الثقة واختبار McNemar.
+# حساب نسبة التغطية وفرق التغطية.
 # Compare the success of both methods using the same commit IDs.
-# Calculate coverage, coverage difference, confidence interval, and McNemar test.
+# Calculate coverage and coverage difference.
 
 # RQ1 - Step 02: مطابقة السجلات وحساب تغطية الطريقتين وفرق التغطية.
 # RQ1 - Step 02: Match commits and calculate coverage and coverage difference.
-# Next: RQ1 - Step 03 in this file -> _paired_bootstrap_mean_ci()
+# Next: RQ1 - Step 03 in this file (coverage results).
 
 def summarize_paired_binary_outcome(
     proposed_commit_results,
     dice_commit_results,
     id_column="commit_id",
     success_column="success",
-    bootstrap_seed=42,
-    bootstrap_replicates=100000,
 ):
     """Summarize paired usable-recourse success at commit level."""
 
@@ -374,58 +244,11 @@ def summarize_paired_binary_outcome(
         differences.mean()
     )
 
-    # حساب فترة الثقة 95% لفرق التغطية باستخدام Paired Bootstrap.
-    # تمرير البذرة العشوائية وعدد العينات إلى دالة Bootstrap.
-    # Calculate a 95% confidence interval for the coverage difference using paired bootstrap.
-    # Pass the random seed and number of samples to the bootstrap function.
-    
-    ci_low, ci_high = (
-        _paired_bootstrap_mean_ci(
-            differences,
-            seed=bootstrap_seed,
-            replicates=bootstrap_replicates,
-        )
-    )
 
-    # حساب عدد السجلات التي نجحت فيها طريقة واحدة فقط.
-    # يستخدم اختبار McNemar هذه الحالات التي تختلف فيها نتائج الطريقتين.
-    # Count commits where only one method succeeded.
-    # The McNemar test uses these pairs with different outcomes.
+    # RQ1 - Step 03: إرجاع أعداد النجاح والتغطية وفرق التغطية.
+    # RQ1 - Step 03: Return success counts, coverage, and coverage difference.
+    # Next: RQ1 - Step 04 in scripts/regenerate_tables.py -> write_regenerated_tables()
 
-    # RQ1 - Step 04: إجراء اختبار McNemar للحالات التي تختلف فيها نتائج الطريقتين.
-    # RQ1 - Step 04: Run the McNemar test on discordant paired outcomes.
-    # Next: scripts/regenerate_tables.py -> write_regenerated_tables()
-    
-    discordant_pairs = (
-        proposed_only
-        + dice_only
-    )
-
-    # تعيين القيمة الاحتمالية إلى 1 إذا لم توجد حالات تختلف فيها نتائج الطريقتين.
-    # Set the p-value to 1 if there are no discordant pairs.
-    
-    if discordant_pairs == 0:
-        mcnemar_p = 1.0
-
-    else:
-        
-        # إجراء اختبار McNemar الدقيق باستخدام الاختبار الثنائي ذي الطرفين.
-        # تفترض فرضية العدم تساوي احتمال نجاح كل طريقة وحدها، أي 0.5.
-        # Run the exact McNemar test using a two-sided binomial test.
-        # Under the null hypothesis, each discordant outcome has a probability of 0.5.
-        
-        mcnemar_p = float(
-            binomtest(
-                proposed_only,
-                n=discordant_pairs,
-                p=0.5,
-                alternative="two-sided",
-            ).pvalue
-        )
-
-    # إرجاع نتائج المقارنة المزدوجة وأعداد النجاح والتغطية وفترة الثقة واختبار McNemar.
-    # Return the paired comparison results, success counts, coverage, confidence interval, and McNemar test.
-    
     return {
         "n_commits": n_commits,
         "proposed_successes": int(
@@ -438,7 +261,6 @@ def summarize_paired_binary_outcome(
         "proposed_only": proposed_only,
         "dice_only": dice_only,
         "both_fail": both_fail,
-        "discordant_pairs": discordant_pairs,
         "proposed_coverage": proposed_coverage,
         "dice_coverage": dice_coverage,
         "delta_coverage": delta_coverage,
@@ -450,38 +272,13 @@ def summarize_paired_binary_outcome(
             100.0
             * delta_coverage
         ),
-        "bootstrap_ci95_low": ci_low,
-        "bootstrap_ci95_high": ci_high,
-        
-        # تحويل الحدين السفلي والعلوي لفترة الثقة إلى نقاط مئوية.
-        # Convert both confidence interval limits into percentage points.
-        
-        "bootstrap_ci95_low_pp": (
-            100.0
-            * ci_low
-        ),
-        "bootstrap_ci95_high_pp": (
-            100.0
-            * ci_high
-        ),
-        
-        # تسجيل القيمة الاحتمالية للاختبار والبذرة العشوائية وعدد عينات Bootstrap.
-        # Record the test p-value, random seed, and number of bootstrap samples.
-        
-        "exact_mcnemar_two_sided_p": mcnemar_p,
-        "bootstrap_seed": int(
-            bootstrap_seed
-        ),
-        "bootstrap_replicates": int(
-            bootstrap_replicates
-        ),
     }
 
 # تجهيز مقارنة مزدوجة لمقاييس أفضل اقتراح قابل للاستخدام في السجلات التي نجحت فيها الطريقتان.
 # Build paired quality results for commits where both methods found a usable candidate.
 
-# RQ2 - Step 03: اختيار السجلات التي نجحت فيها الطريقتان وتجهيز فروق الجودة.
-# RQ2 - Step 03: Select both-success commits and prepare paired quality differences.
+# RQ2 - Step 03: اختيار السجلات التي نجحت فيها الطريقتان وتجهيز مقاييس الجودة.
+# RQ2 - Step 03: Select both-success commits and prepare paired quality values.
 # Next: Return to scripts/regenerate_tables.py -> build_primary_paired_quality_table()
 # Then: RQ2 - Step 04 in statistics.py -> summarize_paired_quality()
 
@@ -671,9 +468,6 @@ def build_both_success_quality_pairs(
             errors="raise",
         )
 
-        # حساب فرق مقياس الجودة لكل سجل بطرح قيمة DiCE من قيمة Proposed.
-        # Calculate the paired quality difference by subtracting DiCE from Proposed.
-        
         output[
             f"dice_{output_metric}"
         ] = pd.to_numeric(
@@ -683,16 +477,6 @@ def build_both_success_quality_pairs(
             errors="raise",
         )
 
-        output[
-            f"diff_{output_metric}"
-        ] = (
-            output[
-                f"proposed_{output_metric}"
-            ]
-            - output[
-                f"dice_{output_metric}"
-            ]
-        )
 
     # إرجاع جدول المقارنات المزدوجة بعد إعادة ترقيم صفوفه.
     # Return the paired results table after resetting its row index.
@@ -701,319 +485,15 @@ def build_both_success_quality_pairs(
         drop=True
     )
 
-# حساب فترة ثقة 95% لوسيط الفروق المزدوجة باستخدام Bootstrap.
-# Calculate a 95% confidence interval for the median paired difference using bootstrap.
 
-# RQ2 - Step 04A: حساب فترة الثقة لوسيط فروق الجودة.
-# RQ2 - Step 04A: Calculate the confidence interval for the median quality difference.
-# Return to: summarize_paired_quality()
-
-def _paired_bootstrap_median_ci(
-    differences,
-    seed=42,
-    replicates=100000,
-    batch_size=5000,
-):
-    """Paired-bootstrap CI for the median paired difference."""
-
-    # تحويل الفروق إلى مصفوفة عددية أحادية البعد والتحقق من عدم فراغها.
-    # Convert the differences to a numeric array and check that it is one-dimensional and non-empty.
-    
-    values = np.asarray(
-        differences,
-        dtype=float,
-    )
-
-    if values.ndim != 1 or len(values) == 0:
-        raise ValueError(
-            "differences must be a non-empty one-dimensional array."
-        )
-
-    # التأكد من أن عدد عينات Bootstrap أكبر من صفر.
-    # Check that the number of bootstrap samples is greater than zero.
-    
-    if replicates <= 0:
-        raise ValueError(
-            "replicates must be positive."
-        )
-
-    # إنشاء مولد عشوائي بالبذرة المحددة وتجهيز مصفوفة لتخزين الوسيط لكل عينة.
-    # Create a random generator using the given seed and prepare an array for sample medians.
-    
-    rng = np.random.default_rng(
-        seed
-    )
-
-    medians = np.empty(
-        replicates,
-        dtype=float,
-    )
-
-    # إنشاء عينات Bootstrap على دفعات لتقليل استهلاك الذاكرة.
-    # Create bootstrap samples in batches to reduce memory use.
-    
-    completed = 0
-
-    while completed < replicates:
-        current_batch = min(
-            batch_size,
-            replicates - completed,
-        )
-
-        # اختيار مواقع الفروق عشوائيًا مع الإرجاع وبحجم يساوي حجم البيانات الأصلية.
-        # Randomly sample difference indices with replacement using the original sample size.
-        
-        indices = rng.integers(
-            0,
-            len(values),
-            size=(
-                current_batch,
-                len(values),
-            ),
-        )
-
-        # حساب وسيط الفروق داخل كل عينة وتخزينه في مصفوفة النتائج.
-        # Calculate the median difference for each sample and store it in the result array.
-        
-        medians[
-
-        # تحديث عدد عينات Bootstrap التي تم الانتهاء من حساب وسيطها.
-        # Update the number of completed bootstrap samples.
-        
-            completed:completed + current_batch
-        ] = np.median(
-            values[
-                indices
-            ],
-            axis=1,
-        )
-
-        completed += current_batch
-
-    # استخدام المئينين 2.5 و97.5 لوسيط العينات للحصول على فترة ثقة 95%.
-    # Use the 2.5th and 97.5th percentiles of sample medians for a 95% confidence interval.
-    
-    lower, upper = np.quantile(
-        medians,
-        [
-            0.025,
-            0.975,
-        ],
-    )
-
-    # إرجاع الحد السفلي والحد العلوي لفترة الثقة كقيم عددية عشرية.
-    # Return the lower and upper confidence limits as float values.
-    
-    return float(
-        lower
-    ), float(
-        upper
-    )
-
-# حساب حجم الأثر للمقارنات المزدوجة باستخدام الارتباط الرتبي الثنائي.
-# Calculate the effect size using matched-pairs rank-biserial correlation.
-
-# RQ2 - Step 04B: حساب حجم الأثر لفروق الجودة المزدوجة.
-# RQ2 - Step 04B: Calculate the effect size of paired quality differences.
-# Return to: summarize_paired_quality()
-
-def _matched_pairs_rank_biserial(
-    differences,
-):
-    """Matched-pairs rank-biserial correlation."""
-
-    # تحويل الفروق إلى مصفوفة عددية واستبعاد الفروق التي تساوي صفرًا.
-    # Convert the differences to a numeric array and remove zero differences.
-    
-    diff = np.asarray(
-        differences,
-        dtype=float,
-    )
-
-    nonzero = diff[
-        diff != 0
-    ]
-
-    # إرجاع حجم أثر يساوي صفرًا إذا كانت جميع الفروق تساوي صفرًا.
-    # Return an effect size of zero if all differences are zero.
-    
-    if len(nonzero) == 0:
-        return 0.0
-
-    # ترتيب القيم المطلقة للفروق غير الصفرية من الأصغر إلى الأكبر.
-    # إعطاء القيم المتساوية متوسط الرتب الخاصة بها.
-    # Rank the absolute non-zero differences from smallest to largest.
-    # Give tied values their average rank.
-    
-    ranks = (
-        pd.Series(
-            np.abs(
-                nonzero
-            )
-        )
-        .rank(
-            method="average"
-        )
-        .to_numpy()
-    )
-
-    # حساب مجموع رتب الفروق الموجبة ومجموع رتب الفروق السالبة كل على حدة.
-    # Calculate the rank sums for positive and negative differences separately.
-    
-    positive_rank_sum = float(
-        ranks[
-            nonzero > 0
-        ].sum()
-    )
-
-    negative_rank_sum = float(
-        ranks[
-            nonzero < 0
-        ].sum()
-    )
-
-    # جمع الرتب الموجبة والسالبة والتأكد من أن المقام لا يساوي صفرًا.
-    # Add the positive and negative rank sums and check that the denominator is not zero.
-    
-    denominator = (
-        positive_rank_sum
-        + negative_rank_sum
-    )
-
-    if denominator == 0:
-        return 0.0
-
-    # حساب حجم الأثر بطرح مجموع الرتب السالبة من الموجبة والقسمة على مجموعهما.
-    # Calculate the effect size by subtracting the negative rank sum from the positive rank sum.
-    # Divide the result by the total rank sum.
-    
-    return float(
-        (
-            positive_rank_sum
-            - negative_rank_sum
-        )
-        / denominator
-    )
-
-# تصحيح القيم الاحتمالية لمجموعة الاختبارات باستخدام طريقة Holm.
-# Adjust a family of p-values using the Holm method.
-
-# RQ2 - Step 05: تصحيح القيم الاحتمالية لمجموعة اختبارات الجودة.
-# RQ2 - Step 05: Adjust p-values across the quality test family.
-# Return to: summarize_paired_quality()
-# Next: scripts/regenerate_tables.py -> write_regenerated_tables()
-
-def _holm_adjust(
-    p_values,
-):
-    """Holm-adjust one family of p-values."""
-
-    # تحويل القيم الاحتمالية إلى مصفوفة عددية عشرية.
-    # Convert the p-values to an array of float values.
-    
-    p = np.asarray(
-        p_values,
-        dtype=float,
-    )
-
-    # تحديد ترتيب القيم الاحتمالية من الأصغر إلى الأكبر مع الاحتفاظ بمواقعها الأصلية.
-    # Find the ascending order of p-values while keeping their original positions.
-    
-    order = np.argsort(
-        p
-    )
-
-    # تجهيز مصفوفة للقيم المصححة وتهيئة أكبر قيمة مصححة سابقة بصفر.
-    # Prepare an array for adjusted p-values and set the previous maximum to zero.
-    
-    adjusted_sorted = np.empty(
-        len(p),
-        dtype=float,
-    )
-
-    running_max = 0.0
-
-    # المرور على القيم الاحتمالية المرتبة وحساب معامل التصحيح لكل قيمة.
-    # Go through the sorted p-values and calculate the adjustment multiplier for each value.
-    
-    for rank_position, original_index in enumerate(
-        order
-    ):
-        multiplier = (
-            len(p)
-            - rank_position
-        )
-
-        # ضرب القيمة الاحتمالية في عدد الاختبارات المتبقية.
-        # تحديد القيمة المصححة الأولية بحد أقصى يساوي واحدًا.
-        # Multiply the p-value by the number of remaining tests.
-        # Limit the initial adjusted value to one.
-        
-        candidate = min(
-            1.0,
-            multiplier
-            * p[
-                original_index
-            ],
-        )
-
-        # منع انخفاض القيمة المصححة عن أكبر قيمة مصححة سابقة.
-        # Ensure the adjusted p-value is not lower than the previous maximum.
-        
-        running_max = max(
-            running_max,
-            candidate,
-        )
-
-        adjusted_sorted[
-            rank_position
-        ] = running_max
-
-    # إعادة القيم الاحتمالية المصححة إلى ترتيب الاختبارات الأصلي.
-    # Restore the adjusted p-values to the original test order.
-    
-    adjusted = np.empty(
-        len(p),
-        dtype=float,
-    )
-
-    for rank_position, original_index in enumerate(
-        order
-    ):
-        adjusted[
-            original_index
-        ] = adjusted_sorted[
-            rank_position
-        ]
-
-    # إرجاع القيم الاحتمالية المصححة بطريقة Holm.
-    # Return the Holm-adjusted p-values.
-    
-    return adjusted
-
-# إجراء التحليل الإحصائي المزدوج لمقاييس الجودة عبر المشاريع.
-# حساب الوسيط وفترة الثقة واختبار Wilcoxon وحجم الأثر وتصحيح Holm.
-# Perform paired statistical analysis of quality metrics across projects.
-# Calculate medians, confidence intervals, Wilcoxon tests, effect sizes, and Holm adjustments.
-
-# RQ2 - Step 04: مقارنة مقاييس الجودة الأربعة باستخدام التحليل المزدوج.
-# RQ2 - Step 04: Compare the four quality metrics using paired analysis.
-# Statistical test: Wilcoxon signed-rank test.
-# Confidence interval: _paired_bootstrap_median_ci()
-# Effect size: _matched_pairs_rank_biserial()
-# Next: RQ2 - Step 05 in this file -> _holm_adjust()
+# RQ2 - Step 04: حساب وسيط مقاييس الجودة الأربعة على السجلات ذات النجاح المشترك.
+# RQ2 - Step 04: Calculate the median of the four quality metrics on both-success commits.
+# Next: RQ2 - Step 05 in scripts/regenerate_tables.py -> write_regenerated_tables()
 
 def summarize_paired_quality(
     project_pairs,
-    bootstrap_seed=42,
-    bootstrap_replicates=100000,
 ):
-    """Summarize the frozen paired quality family across projects."""
-
-    # استيراد اختبار Wilcoxon للمقارنة بين نتائج الجودة المزدوجة.
-    # Import the Wilcoxon test to compare paired quality results.
-    
-    from scipy.stats import wilcoxon
+    """Summarize paired quality results using descriptive statistics."""
 
     # تحديد مقاييس الجودة الأربعة المعتمدة للإجابة عن السؤال البحثي الثاني.
     # Define the four quality metrics used to answer the second research question.
@@ -1070,75 +550,9 @@ def summarize_paired_quality(
                     f"{project}: paired quality lengths differ."
                 )
 
-            # حساب الفرق بين قيم الطريقتين لكل سجل بطرح DiCE من Proposed.
-            # Calculate the paired difference for each commit by subtracting DiCE from Proposed.
-            
-            differences = (
-                proposed
-                - dice
-            )
+            # تسجيل عدد السجلات المشتركة ووسيط كل مقياس لكل طريقة.
+            # Record the number of shared-success commits and each method median.
 
-            # إذا كانت جميع الفروق صفرًا، يتم تعيين إحصاء الاختبار إلى صفر والقيمة الاحتمالية إلى واحد.
-            # If all differences are zero, set the test statistic to zero and the p-value to one.
-            
-            if np.all(
-                differences == 0
-            ):
-                statistic = 0.0
-                p_value = 1.0
-
-            else:
-                
-                # إجراء اختبار Wilcoxon ثنائي الطرف للمقارنة بين قيم الطريقتين المزدوجة.
-                # استبعاد الفروق الصفرية من الاختبار وعدم استخدام تصحيح الاستمرارية.
-                # Run a two-sided Wilcoxon test on the paired method values.
-                # Exclude zero differences and do not use continuity correction.
-                
-                result = wilcoxon(
-                    proposed,
-                    dice,
-                    zero_method="wilcox",
-                    correction=False,
-                    alternative="two-sided",
-                    method="auto",
-                )
-
-                # استخراج إحصاء اختبار Wilcoxon والقيمة الاحتمالية الناتجة.
-                # Get the Wilcoxon test statistic and its p-value.
-                
-                statistic = float(
-                    result.statistic
-                )
-
-                p_value = float(
-                    result.pvalue
-                )
-
-            # حساب الربيع الأول والثالث لفروق الجودة المزدوجة لتوضيح توزيعها.
-            # Calculate the first and third quartiles of the paired quality differences.
-            
-            q25, q75 = np.quantile(
-                differences,
-                [
-                    0.25,
-                    0.75,
-                ],
-            )
-
-            # حساب فترة ثقة 95% لوسيط الفروق باستخدام Paired Bootstrap.
-            # Calculate a 95% confidence interval for the median difference using paired bootstrap.
-            
-            ci_low, ci_high = (
-                _paired_bootstrap_median_ci(
-                    differences,
-                    seed=bootstrap_seed,
-                    replicates=bootstrap_replicates,
-                )
-            )
-
-            # تسجيل نتائج التحليل الوصفي والإحصائي للمقياس الحالي في المشروع الحالي.
-            # Store the descriptive and statistical results for the current metric and project.
-            
             rows.append(
                 {
                     # تسجيل اسم المشروع ومقياس الجودة وعدد المقارنات المزدوجة.
@@ -1153,13 +567,9 @@ def summarize_paired_quality(
                     "n_pairs":
                         int(
                             len(
-                                differences
+                                proposed
                             )
                         ),
-
-                    # حساب وسيط المقياس لكل طريقة ووسيط الفروق المزدوجة بينهما.
-                    # Calculate each method's median and the median of paired differences.
-                    
                     "proposed_median":
                         float(
                             np.median(
@@ -1174,105 +584,10 @@ def summarize_paired_quality(
                             )
                         ),
 
-                    "median_paired_difference":
-                        float(
-                            np.median(
-                                differences
-                            )
-                        ),
-
-                    # تسجيل الربيعين وحدود فترة الثقة لوسيط الفروق المزدوجة.
-                    # Record the quartiles and confidence limits of the median paired difference.
-                    
-                    "paired_difference_q25":
-                        float(
-                            q25
-                        ),
-
-                    "paired_difference_q75":
-                        float(
-                            q75
-                        ),
-
-                    "median_difference_ci95_low":
-                        ci_low,
-
-                    "median_difference_ci95_high":
-                        ci_high,
-
-                    # حساب عدد الفروق السالبة والصفرية والموجبة لتوضيح اتجاه المقارنة.
-                    # Count negative, zero, and positive differences to describe the comparison direction.
-                    
-                    "n_negative":
-                        int(
-                            np.sum(
-                                differences < 0
-                            )
-                        ),
-
-                    "n_zero":
-                        int(
-                            np.sum(
-                                differences == 0
-                            )
-                        ),
-
-                    "n_positive":
-                        int(
-                            np.sum(
-                                differences > 0
-                            )
-                        ),
-
-                    # تسجيل إحصاء Wilcoxon والقيمة الاحتمالية قبل التصحيح وحجم الأثر.
-                    # Record the Wilcoxon statistic, raw p-value, and effect size.
-                    
-                    "wilcoxon_statistic":
-                        statistic,
-
-                    "wilcoxon_raw_p":
-                        p_value,
-
-                    "rank_biserial":
-                        _matched_pairs_rank_biserial(
-                            differences
-                        ),
                 }
             )
 
-    # تحويل جميع نتائج التحليل إلى جدول واحد عبر المشاريع ومقاييس الجودة.
-    # Convert all analysis results into one table across projects and quality metrics.
-    
-    results = pd.DataFrame(
-        rows
-    )
+    # إرجاع جدول نتائج الجودة الوصفية.
+    # Return the descriptive quality results table.
 
-    # تطبيق تصحيح Holm على مجموعة القيم الاحتمالية لجميع المشاريع ومقاييس الجودة.
-    # Apply the Holm adjustment to all p-values across projects and quality metrics.
-    
-    results[
-        "holm_p_quality_family"
-    ] = _holm_adjust(
-        results[
-            "wilcoxon_raw_p"
-        ].to_numpy(
-            dtype=float
-        )
-    )
-
-    # تحديد النتائج الدالة إحصائيًا إذا كانت القيمة الاحتمالية المصححة أقل من 0.05.
-    # Mark results as statistically significant if the adjusted p-value is below 0.05.
-    
-    results[
-        "holm_significant_0_05"
-    ] = (
-        results[
-            "holm_p_quality_family"
-        ]
-        < 0.05
-    )
-
-    # إرجاع جدول نتائج تحليل الجودة بعد تصحيح القيم الاحتمالية.
-    # Return the quality analysis table after adjusting the p-values.
-    
-    return results
+    return pd.DataFrame(rows)
