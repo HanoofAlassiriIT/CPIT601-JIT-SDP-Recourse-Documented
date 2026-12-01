@@ -1,103 +1,36 @@
-"""Statistical utilities for frozen commit-level recourse results."""
+"""Descriptive statistics for commit-level recourse results."""
 
 import numpy as np
 import pandas as pd
 
-from scipy.stats import binomtest
+# مقارنة نجاح الطريقتين باستخدام النتائج المرتبطة بمعرفات السجلات نفسها.
+# حساب نسبة التغطية وفرق التغطية.
+# Compare the success of both methods using the same commit IDs.
+# Calculate coverage and coverage difference.
 
-
-def _paired_bootstrap_mean_ci(
-    differences,
-    seed=42,
-    replicates=100000,
-    confidence=0.95,
-    batch_size=5000,
-):
-    """Paired bootstrap confidence interval for a mean difference."""
-
-    values = np.asarray(
-        differences,
-        dtype=float,
-    )
-
-    if values.ndim != 1 or len(values) == 0:
-        raise ValueError(
-            "differences must be a non-empty one-dimensional array."
-        )
-
-    if replicates <= 0:
-        raise ValueError(
-            "replicates must be positive."
-        )
-
-    rng = np.random.default_rng(
-        seed
-    )
-
-    bootstrap_means = np.empty(
-        replicates,
-        dtype=float,
-    )
-
-    completed = 0
-
-    while completed < replicates:
-        current_batch = min(
-            batch_size,
-            replicates - completed,
-        )
-
-        indices = rng.integers(
-            0,
-            len(values),
-            size=(
-                current_batch,
-                len(values),
-            ),
-        )
-
-        bootstrap_means[
-            completed:completed + current_batch
-        ] = values[
-            indices
-        ].mean(
-            axis=1
-        )
-
-        completed += current_batch
-
-    alpha = 1.0 - confidence
-
-    lower = np.quantile(
-        bootstrap_means,
-        alpha / 2.0,
-    )
-
-    upper = np.quantile(
-        bootstrap_means,
-        1.0 - alpha / 2.0,
-    )
-
-    return float(
-        lower
-    ), float(
-        upper
-    )
-
+# RQ1 - Step 02: مطابقة السجلات وحساب تغطية الطريقتين وفرق التغطية.
+# RQ1 - Step 02: Match commits and calculate coverage and coverage difference.
+# Next: RQ1 - Step 03 in this file (coverage results).
 
 def summarize_paired_binary_outcome(
     proposed_commit_results,
     dice_commit_results,
     id_column="commit_id",
     success_column="success",
-    bootstrap_seed=42,
-    bootstrap_replicates=100000,
 ):
     """Summarize paired usable-recourse success at commit level."""
 
+    # إنشاء نسخ من نتائج الطريقتين لتجنب تعديل جداول النتائج الأصلية.
+    # Copy the results of both methods to avoid changing the original tables.
+    
     proposed = proposed_commit_results.copy()
     dice = dice_commit_results.copy()
 
+    # تحديد الأعمدة المطلوبة والتأكد من وجودها في نتائج الطريقتين.
+    # نحتاج إلى معرف Commit ونتيجة نجاح عملية Recourse.
+    # Define the required columns and check that both result tables contain them.
+    # The commit ID and recourse success result are required.
+    
     required_columns = {
         id_column,
         success_column,
@@ -117,6 +50,9 @@ def summarize_paired_binary_outcome(
             "DiCE results are missing required columns."
         )
 
+    # تحويل معرفات السجلات في نتائج الطريقتين إلى نصوص لتسهيل المطابقة.
+    # Convert commit IDs in both result tables to strings for matching.
+    
     proposed[id_column] = proposed[
         id_column
     ].astype(
@@ -129,6 +65,9 @@ def summarize_paired_binary_outcome(
         str
     )
 
+    # التأكد من أن كل سجل يظهر مرة واحدة فقط في نتائج كل طريقة.
+    # Check that each commit appears only once in each method's results.
+    
     if not proposed[
         id_column
     ].is_unique:
@@ -143,6 +82,11 @@ def summarize_paired_binary_outcome(
             "DiCE commit IDs must be unique."
         )
 
+    # التأكد من أن نتائج الطريقتين تحتوي على معرفات السجلات نفسها.
+    # لا يمكن إجراء المقارنة المزدوجة باستخدام مجموعتين مختلفتين من السجلات.
+    # Check that both methods contain the same commit IDs.
+    # A paired comparison requires the same commits for both methods.
+    
     if set(
         proposed[id_column]
     ) != set(
@@ -152,6 +96,11 @@ def summarize_paired_binary_outcome(
             "Paired methods must contain identical commit IDs."
         )
 
+    # دمج نتائج نجاح الطريقتين باستخدام معرف Commit المشترك.
+    # اشتراط ارتباط كل سجل من الطريقة المقترحة بسجل واحد فقط من DiCE.
+    # Join the success results of both methods using the commit ID.
+    # Require one matching DiCE row for each proposed method row.
+    
     paired = proposed[
         [
             id_column,
@@ -180,6 +129,9 @@ def summarize_paired_binary_outcome(
         sort=False,
     )
 
+    # تحويل نتائج نجاح الطريقتين إلى مصفوفات من الأعداد الصحيحة.
+    # Convert the success results of both methods into integer arrays.
+    
     proposed_success = paired[
         "proposed_success"
     ].astype(
@@ -192,6 +144,11 @@ def summarize_paired_binary_outcome(
         int
     ).to_numpy()
 
+    # التأكد من أن نتائج النجاح بعد التحويل تحتوي فقط على 0 أو 1.
+    # تمثل 0 عدم النجاح وتمثل 1 وجود اقتراح قابل للاستخدام.
+    # Check that the converted success values contain only 0 or 1.
+    # Zero means failure, and one means at least one usable candidate exists.
+    
     if not np.isin(
         proposed_success,
         [
@@ -214,6 +171,9 @@ def summarize_paired_binary_outcome(
             "DiCE success values must be binary."
         )
 
+    # حساب عدد السجلات التي نجحت فيها الطريقتان في إيجاد اقتراح قابل للاستخدام.
+    # Count commits where both methods found at least one usable candidate.
+    
     both_success = int(
         np.sum(
             (proposed_success == 1)
@@ -221,6 +181,9 @@ def summarize_paired_binary_outcome(
         )
     )
 
+    # حساب عدد السجلات التي نجحت فيها الطريقة المقترحة فقط.
+    # Count commits where only the proposed method succeeded.
+    
     proposed_only = int(
         np.sum(
             (proposed_success == 1)
@@ -228,6 +191,9 @@ def summarize_paired_binary_outcome(
         )
     )
 
+    # حساب عدد السجلات التي نجحت فيها طريقة DiCE فقط.
+    # Count commits where only DiCE succeeded.
+    
     dice_only = int(
         np.sum(
             (proposed_success == 0)
@@ -235,6 +201,9 @@ def summarize_paired_binary_outcome(
         )
     )
 
+    # حساب عدد السجلات التي لم تجد فيها أي من الطريقتين اقتراحًا قابلًا للاستخدام.
+    # Count commits where neither method found a usable candidate.
+    
     both_fail = int(
         np.sum(
             (proposed_success == 0)
@@ -242,10 +211,16 @@ def summarize_paired_binary_outcome(
         )
     )
 
+    # حساب العدد الكلي للسجلات المشتركة المستخدمة في المقارنة.
+    # Count the total number of paired commits used in the comparison.
+    
     n_commits = len(
         paired
     )
 
+    # حساب نسبة السجلات الناجحة لكل طريقة باستخدام متوسط قيم النجاح الثنائية.
+    # Calculate the coverage of each method using the mean of its binary success values.
+    
     proposed_coverage = float(
         proposed_success.mean()
     )
@@ -254,40 +229,25 @@ def summarize_paired_binary_outcome(
         dice_success.mean()
     )
 
+    # حساب فرق النجاح لكل سجل بطرح نتيجة DiCE من نتيجة الطريقة المقترحة.
+    # Calculate the paired success difference for each commit by subtracting DiCE from Proposed.
+    
     differences = (
         proposed_success
         - dice_success
     )
 
+    # حساب متوسط الفروق بين النتائج المزدوجة للحصول على فرق التغطية بين الطريقتين.
+    # Calculate the mean paired difference to get the coverage difference between both methods.
+    
     delta_coverage = float(
         differences.mean()
     )
 
-    ci_low, ci_high = (
-        _paired_bootstrap_mean_ci(
-            differences,
-            seed=bootstrap_seed,
-            replicates=bootstrap_replicates,
-        )
-    )
 
-    discordant_pairs = (
-        proposed_only
-        + dice_only
-    )
-
-    if discordant_pairs == 0:
-        mcnemar_p = 1.0
-
-    else:
-        mcnemar_p = float(
-            binomtest(
-                proposed_only,
-                n=discordant_pairs,
-                p=0.5,
-                alternative="two-sided",
-            ).pvalue
-        )
+    # RQ1 - Step 03: إرجاع أعداد النجاح والتغطية وفرق التغطية.
+    # RQ1 - Step 03: Return success counts, coverage, and coverage difference.
+    # Next: RQ1 - Step 04 in scripts/regenerate_tables.py -> write_regenerated_tables()
 
     return {
         "n_commits": n_commits,
@@ -301,34 +261,26 @@ def summarize_paired_binary_outcome(
         "proposed_only": proposed_only,
         "dice_only": dice_only,
         "both_fail": both_fail,
-        "discordant_pairs": discordant_pairs,
         "proposed_coverage": proposed_coverage,
         "dice_coverage": dice_coverage,
         "delta_coverage": delta_coverage,
+        
+        # تحويل فرق التغطية من نسبة عشرية إلى نقاط مئوية بضربه في 100.
+        # Convert the coverage difference into percentage points by multiplying by 100.
+        
         "delta_coverage_pp": (
             100.0
             * delta_coverage
         ),
-        "bootstrap_ci95_low": ci_low,
-        "bootstrap_ci95_high": ci_high,
-        "bootstrap_ci95_low_pp": (
-            100.0
-            * ci_low
-        ),
-        "bootstrap_ci95_high_pp": (
-            100.0
-            * ci_high
-        ),
-        "exact_mcnemar_two_sided_p": mcnemar_p,
-        "bootstrap_seed": int(
-            bootstrap_seed
-        ),
-        "bootstrap_replicates": int(
-            bootstrap_replicates
-        ),
     }
 
+# تجهيز مقارنة مزدوجة لمقاييس أفضل اقتراح قابل للاستخدام في السجلات التي نجحت فيها الطريقتان.
+# Build paired quality results for commits where both methods found a usable candidate.
 
+# RQ2 - Step 03: اختيار السجلات التي نجحت فيها الطريقتان وتجهيز مقاييس الجودة.
+# RQ2 - Step 03: Select both-success commits and prepare paired quality values.
+# Next: Return to scripts/regenerate_tables.py -> build_primary_paired_quality_table()
+# Then: RQ2 - Step 04 in statistics.py -> summarize_paired_quality()
 
 def build_both_success_quality_pairs(
     proposed_commit_results,
@@ -338,9 +290,15 @@ def build_both_success_quality_pairs(
 ):
     """Build one paired best-CF quality row per both-success commit."""
 
+    # إنشاء نسخ من نتائج الطريقتين للحفاظ على الجداول الأصلية دون تعديل.
+    # Copy both result tables without changing the original data.
+    
     proposed = proposed_commit_results.copy()
     dice = dice_commit_results.copy()
 
+    # ربط مقاييس الجودة الأربعة بأسماء أعمدة أفضل اقتراح في نتائج المقيّم الموحد.
+    # Match the four quality metrics with the best-candidate columns from the unified evaluator.
+    
     metric_map = {
         "n_changed_features":
             "best_n_changes",
@@ -352,6 +310,9 @@ def build_both_success_quality_pairs(
             "best_defect_probability",
     }
 
+    # تحديد الأعمدة المطلوبة والتحقق من وجودها في نتائج الطريقتين.
+    # Define the required columns and check that both result tables contain them.
+    
     required_columns = {
         id_column,
         success_column,
@@ -372,6 +333,9 @@ def build_both_success_quality_pairs(
             "DiCE results are missing required quality columns."
         )
 
+    # تحويل معرفات السجلات في نتائج الطريقتين إلى نصوص لتسهيل المطابقة.
+    # Convert commit IDs in both result tables to strings for matching.
+    
     proposed[id_column] = proposed[
         id_column
     ].astype(
@@ -384,6 +348,9 @@ def build_both_success_quality_pairs(
         str
     )
 
+    # التأكد من ظهور كل سجل مرة واحدة فقط في نتائج كل طريقة.
+    # Check that each commit appears only once in each method's results.
+    
     if not proposed[
         id_column
     ].is_unique:
@@ -398,6 +365,9 @@ def build_both_success_quality_pairs(
             "DiCE commit IDs must be unique."
         )
 
+    # التأكد من أن الطريقتين تم تقييمهما على مجموعة السجلات نفسها.
+    # Check that both methods were evaluated on the same commits.
+    
     if set(
         proposed[id_column]
     ) != set(
@@ -407,6 +377,9 @@ def build_both_success_quality_pairs(
             "Paired methods must contain identical commit IDs."
         )
 
+    # اختيار معرف السجل ونتيجة النجاح ومقاييس الجودة المطلوبة من كل طريقة.
+    # Select the commit ID, success result, and required quality metrics from each method.
+    
     proposed_columns = [
         id_column,
         success_column,
@@ -419,6 +392,11 @@ def build_both_success_quality_pairs(
         *metric_map.values(),
     ]
 
+    # دمج نتائج الطريقتين حسب معرف السجل باستخدام علاقة واحد إلى واحد.
+    # إضافة لاحقة لاسم كل عمود لتمييز الطريقة التي ينتمي إليها.
+    # Join both result tables by commit ID using one-to-one matching.
+    # Add a suffix to each column to identify its method.
+    
     paired = proposed[
         proposed_columns
     ].merge(
@@ -435,6 +413,9 @@ def build_both_success_quality_pairs(
         sort=False,
     )
 
+    # اختيار السجلات التي وجدت فيها كلتا الطريقتين اقتراحًا قابلًا للاستخدام.
+    # Select only commits where both methods found a usable candidate.
+    
     both_success = paired[
         paired[
             f"{success_column}_proposed"
@@ -448,6 +429,9 @@ def build_both_success_quality_pairs(
         )
     ].copy()
 
+    # إنشاء جدول جديد للمقارنات المزدوجة وإضافة معرفات السجلات ذات النجاح المشترك.
+    # Create a new paired results table and add the IDs of both-success commits.
+    
     output = pd.DataFrame()
 
     output[
@@ -458,6 +442,9 @@ def build_both_success_quality_pairs(
         str
     )
 
+    # المرور على مقاييس الجودة الأربعة وتحديد اسم العمود المقابل لكل طريقة.
+    # Go through the four quality metrics and find the matching column for each method.
+    
     for output_metric, source_metric in metric_map.items():
         proposed_column = (
             f"{source_metric}_proposed"
@@ -467,6 +454,11 @@ def build_both_success_quality_pairs(
             f"{source_metric}_dice"
         )
 
+        # استخراج قيم مقياس الجودة لكلتا الطريقتين وتحويلها إلى أعداد.
+        # إيقاف التنفيذ إذا تعذر تحويل أي قيمة إلى عدد.
+        # Get the quality values for both methods and convert them to numbers.
+        # Raise an error if a value cannot be converted.
+        
         output[
             f"proposed_{output_metric}"
         ] = pd.to_numeric(
@@ -485,228 +477,27 @@ def build_both_success_quality_pairs(
             errors="raise",
         )
 
-        output[
-            f"diff_{output_metric}"
-        ] = (
-            output[
-                f"proposed_{output_metric}"
-            ]
-            - output[
-                f"dice_{output_metric}"
-            ]
-        )
 
+    # إرجاع جدول المقارنات المزدوجة بعد إعادة ترقيم صفوفه.
+    # Return the paired results table after resetting its row index.
+    
     return output.reset_index(
         drop=True
     )
 
 
-
-def _paired_bootstrap_median_ci(
-    differences,
-    seed=42,
-    replicates=100000,
-    batch_size=5000,
-):
-    """Paired-bootstrap CI for the median paired difference."""
-
-    values = np.asarray(
-        differences,
-        dtype=float,
-    )
-
-    if values.ndim != 1 or len(values) == 0:
-        raise ValueError(
-            "differences must be a non-empty one-dimensional array."
-        )
-
-    if replicates <= 0:
-        raise ValueError(
-            "replicates must be positive."
-        )
-
-    rng = np.random.default_rng(
-        seed
-    )
-
-    medians = np.empty(
-        replicates,
-        dtype=float,
-    )
-
-    completed = 0
-
-    while completed < replicates:
-        current_batch = min(
-            batch_size,
-            replicates - completed,
-        )
-
-        indices = rng.integers(
-            0,
-            len(values),
-            size=(
-                current_batch,
-                len(values),
-            ),
-        )
-
-        medians[
-            completed:completed + current_batch
-        ] = np.median(
-            values[
-                indices
-            ],
-            axis=1,
-        )
-
-        completed += current_batch
-
-    lower, upper = np.quantile(
-        medians,
-        [
-            0.025,
-            0.975,
-        ],
-    )
-
-    return float(
-        lower
-    ), float(
-        upper
-    )
-
-
-def _matched_pairs_rank_biserial(
-    differences,
-):
-    """Matched-pairs rank-biserial correlation."""
-
-    diff = np.asarray(
-        differences,
-        dtype=float,
-    )
-
-    nonzero = diff[
-        diff != 0
-    ]
-
-    if len(nonzero) == 0:
-        return 0.0
-
-    ranks = (
-        pd.Series(
-            np.abs(
-                nonzero
-            )
-        )
-        .rank(
-            method="average"
-        )
-        .to_numpy()
-    )
-
-    positive_rank_sum = float(
-        ranks[
-            nonzero > 0
-        ].sum()
-    )
-
-    negative_rank_sum = float(
-        ranks[
-            nonzero < 0
-        ].sum()
-    )
-
-    denominator = (
-        positive_rank_sum
-        + negative_rank_sum
-    )
-
-    if denominator == 0:
-        return 0.0
-
-    return float(
-        (
-            positive_rank_sum
-            - negative_rank_sum
-        )
-        / denominator
-    )
-
-
-def _holm_adjust(
-    p_values,
-):
-    """Holm-adjust one family of p-values."""
-
-    p = np.asarray(
-        p_values,
-        dtype=float,
-    )
-
-    order = np.argsort(
-        p
-    )
-
-    adjusted_sorted = np.empty(
-        len(p),
-        dtype=float,
-    )
-
-    running_max = 0.0
-
-    for rank_position, original_index in enumerate(
-        order
-    ):
-        multiplier = (
-            len(p)
-            - rank_position
-        )
-
-        candidate = min(
-            1.0,
-            multiplier
-            * p[
-                original_index
-            ],
-        )
-
-        running_max = max(
-            running_max,
-            candidate,
-        )
-
-        adjusted_sorted[
-            rank_position
-        ] = running_max
-
-    adjusted = np.empty(
-        len(p),
-        dtype=float,
-    )
-
-    for rank_position, original_index in enumerate(
-        order
-    ):
-        adjusted[
-            original_index
-        ] = adjusted_sorted[
-            rank_position
-        ]
-
-    return adjusted
-
+# RQ2 - Step 04: حساب وسيط مقاييس الجودة الأربعة على السجلات ذات النجاح المشترك.
+# RQ2 - Step 04: Calculate the median of the four quality metrics on both-success commits.
+# Next: RQ2 - Step 05 in scripts/regenerate_tables.py -> write_regenerated_tables()
 
 def summarize_paired_quality(
     project_pairs,
-    bootstrap_seed=42,
-    bootstrap_replicates=100000,
 ):
-    """Summarize the frozen paired quality family across projects."""
+    """Summarize paired quality results using descriptive statistics."""
 
-    from scipy.stats import wilcoxon
-
+    # تحديد مقاييس الجودة الأربعة المعتمدة للإجابة عن السؤال البحثي الثاني.
+    # Define the four quality metrics used to answer the second research question.
+    
     metrics = [
         "n_changed_features",
         "plausibility_ratio",
@@ -714,10 +505,20 @@ def summarize_paired_quality(
         "defect_probability",
     ]
 
+    # إنشاء قائمة لتخزين نتائج التحليل الإحصائي لكل مقياس في كل مشروع.
+    # Create a list to store statistical results for each metric and project.
+    
     rows = []
 
+    # المرور على المشاريع وتحليل مقاييس الجودة الأربعة لكل مشروع.
+    # Go through each project and analyze its four quality metrics.
+    
     for project, paired_df in project_pairs.items():
         for metric in metrics:
+            
+            # استخراج قيم مقياس الجودة لكلتا الطريقتين وتحويلها إلى مصفوفتين عدديتين.
+            # Get the quality values for both methods and convert them to numeric arrays.
+            
             proposed = pd.to_numeric(
                 paired_df[
                     f"proposed_{metric}"
@@ -736,6 +537,9 @@ def summarize_paired_quality(
                 dtype=float
             )
 
+            # التأكد من وجود مقارنات مزدوجة ومن تساوي عدد القيم في الطريقتين.
+            # Check that paired results exist and that both methods have the same number of values.
+            
             if len(proposed) == 0:
                 raise ValueError(
                     f"{project}: paired quality table is empty."
@@ -746,53 +550,14 @@ def summarize_paired_quality(
                     f"{project}: paired quality lengths differ."
                 )
 
-            differences = (
-                proposed
-                - dice
-            )
-
-            if np.all(
-                differences == 0
-            ):
-                statistic = 0.0
-                p_value = 1.0
-
-            else:
-                result = wilcoxon(
-                    proposed,
-                    dice,
-                    zero_method="wilcox",
-                    correction=False,
-                    alternative="two-sided",
-                    method="auto",
-                )
-
-                statistic = float(
-                    result.statistic
-                )
-
-                p_value = float(
-                    result.pvalue
-                )
-
-            q25, q75 = np.quantile(
-                differences,
-                [
-                    0.25,
-                    0.75,
-                ],
-            )
-
-            ci_low, ci_high = (
-                _paired_bootstrap_median_ci(
-                    differences,
-                    seed=bootstrap_seed,
-                    replicates=bootstrap_replicates,
-                )
-            )
+            # تسجيل عدد السجلات المشتركة ووسيط كل مقياس لكل طريقة.
+            # Record the number of shared-success commits and each method median.
 
             rows.append(
                 {
+                    # تسجيل اسم المشروع ومقياس الجودة وعدد المقارنات المزدوجة.
+                    # Record the project, quality metric, and number of paired comparisons.
+                    
                     "project":
                         project,
 
@@ -802,10 +567,9 @@ def summarize_paired_quality(
                     "n_pairs":
                         int(
                             len(
-                                differences
+                                proposed
                             )
                         ),
-
                     "proposed_median":
                         float(
                             np.median(
@@ -820,590 +584,10 @@ def summarize_paired_quality(
                             )
                         ),
 
-                    "median_paired_difference":
-                        float(
-                            np.median(
-                                differences
-                            )
-                        ),
-
-                    "paired_difference_q25":
-                        float(
-                            q25
-                        ),
-
-                    "paired_difference_q75":
-                        float(
-                            q75
-                        ),
-
-                    "median_difference_ci95_low":
-                        ci_low,
-
-                    "median_difference_ci95_high":
-                        ci_high,
-
-                    "n_negative":
-                        int(
-                            np.sum(
-                                differences < 0
-                            )
-                        ),
-
-                    "n_zero":
-                        int(
-                            np.sum(
-                                differences == 0
-                            )
-                        ),
-
-                    "n_positive":
-                        int(
-                            np.sum(
-                                differences > 0
-                            )
-                        ),
-
-                    "wilcoxon_statistic":
-                        statistic,
-
-                    "wilcoxon_raw_p":
-                        p_value,
-
-                    "rank_biserial":
-                        _matched_pairs_rank_biserial(
-                            differences
-                        ),
                 }
             )
 
-    results = pd.DataFrame(
-        rows
-    )
+    # إرجاع جدول نتائج الجودة الوصفية.
+    # Return the descriptive quality results table.
 
-    results[
-        "holm_p_quality_family"
-    ] = _holm_adjust(
-        results[
-            "wilcoxon_raw_p"
-        ].to_numpy(
-            dtype=float
-        )
-    )
-
-    results[
-        "holm_significant_0_05"
-    ] = (
-        results[
-            "holm_p_quality_family"
-        ]
-        < 0.05
-    )
-
-    return results
-
-
-
-def build_runtime_pairs(
-    proposed_commit_results,
-    dice_commit_results,
-    id_column="commit_id",
-    runtime_column="runtime_seconds",
-    expected_commit_ids=None,
-):
-    """Build exact paired per-query runtime observations."""
-
-    proposed = proposed_commit_results.copy()
-    dice = dice_commit_results.copy()
-
-    required_columns = {
-        id_column,
-        runtime_column,
-    }
-
-    if not required_columns.issubset(
-        proposed.columns
-    ):
-        raise ValueError(
-            "Proposed results are missing required runtime columns."
-        )
-
-    if not required_columns.issubset(
-        dice.columns
-    ):
-        raise ValueError(
-            "DiCE results are missing required runtime columns."
-        )
-
-    proposed_ids = (
-        proposed[
-            id_column
-        ]
-        .astype(
-            str
-        )
-        .tolist()
-    )
-
-    dice_ids = (
-        dice[
-            id_column
-        ]
-        .astype(
-            str
-        )
-        .tolist()
-    )
-
-    if proposed_ids != dice_ids:
-        raise ValueError(
-            "Proposed and DiCE commit order must match exactly."
-        )
-
-    if expected_commit_ids is not None:
-        expected_ids = [
-            str(
-                commit_id
-            )
-            for commit_id in expected_commit_ids
-        ]
-
-        if proposed_ids != expected_ids:
-            raise ValueError(
-                "Runtime commit order does not match the locked population."
-            )
-
-    proposed_runtime = pd.to_numeric(
-        proposed[
-            runtime_column
-        ],
-        errors="raise",
-    ).to_numpy(
-        dtype=float
-    )
-
-    dice_runtime = pd.to_numeric(
-        dice[
-            runtime_column
-        ],
-        errors="raise",
-    ).to_numpy(
-        dtype=float
-    )
-
-    if not np.isfinite(
-        proposed_runtime
-    ).all():
-        raise ValueError(
-            "Proposed runtimes must be finite."
-        )
-
-    if not np.isfinite(
-        dice_runtime
-    ).all():
-        raise ValueError(
-            "DiCE runtimes must be finite."
-        )
-
-    if not (
-        proposed_runtime
-        >= 0
-    ).all():
-        raise ValueError(
-            "Proposed runtimes must be non-negative."
-        )
-
-    if not (
-        dice_runtime
-        >= 0
-    ).all():
-        raise ValueError(
-            "DiCE runtimes must be non-negative."
-        )
-
-    if not (
-        dice_runtime
-        > 0
-    ).all():
-        raise ValueError(
-            "DiCE runtimes must be positive for runtime ratios."
-        )
-
-    runtime_difference = (
-        proposed_runtime
-        - dice_runtime
-    )
-
-    runtime_ratio = (
-        proposed_runtime
-        / dice_runtime
-    )
-
-    return pd.DataFrame(
-        {
-            "commit_id":
-                proposed_ids,
-
-            "proposed_runtime_seconds":
-                proposed_runtime,
-
-            "dice_runtime_seconds":
-                dice_runtime,
-
-            "runtime_difference_seconds":
-                runtime_difference,
-
-            "runtime_ratio_proposed_over_dice":
-                runtime_ratio,
-        }
-    )
-
-
-
-def _summarize_runtime_project(
-    project,
-    paired_runtime,
-    bootstrap_seed=42,
-    bootstrap_replicates=100000,
-):
-    """Summarize frozen paired runtime outcomes for one project."""
-
-    from scipy.stats import wilcoxon
-
-    required_columns = {
-        "proposed_runtime_seconds",
-        "dice_runtime_seconds",
-        "runtime_difference_seconds",
-        "runtime_ratio_proposed_over_dice",
-    }
-
-    if not required_columns.issubset(
-        paired_runtime.columns
-    ):
-        raise ValueError(
-            "Paired runtime table is missing required columns."
-        )
-
-    proposed = pd.to_numeric(
-        paired_runtime[
-            "proposed_runtime_seconds"
-        ],
-        errors="raise",
-    ).to_numpy(
-        dtype=float
-    )
-
-    dice = pd.to_numeric(
-        paired_runtime[
-            "dice_runtime_seconds"
-        ],
-        errors="raise",
-    ).to_numpy(
-        dtype=float
-    )
-
-    differences = pd.to_numeric(
-        paired_runtime[
-            "runtime_difference_seconds"
-        ],
-        errors="raise",
-    ).to_numpy(
-        dtype=float
-    )
-
-    ratios = pd.to_numeric(
-        paired_runtime[
-            "runtime_ratio_proposed_over_dice"
-        ],
-        errors="raise",
-    ).to_numpy(
-        dtype=float
-    )
-
-    if len(
-        proposed
-    ) == 0:
-        raise ValueError(
-            f"{project}: paired runtime table is empty."
-        )
-
-    if not np.isfinite(
-        proposed
-    ).all():
-        raise ValueError(
-            f"{project}: Proposed runtimes must be finite."
-        )
-
-    if not np.isfinite(
-        dice
-    ).all():
-        raise ValueError(
-            f"{project}: DiCE runtimes must be finite."
-        )
-
-    if not np.isfinite(
-        differences
-    ).all():
-        raise ValueError(
-            f"{project}: runtime differences must be finite."
-        )
-
-    if not np.isfinite(
-        ratios
-    ).all():
-        raise ValueError(
-            f"{project}: runtime ratios must be finite."
-        )
-
-    if np.all(
-        differences == 0
-    ):
-        statistic = 0.0
-        raw_p = 1.0
-
-    else:
-        result = wilcoxon(
-            proposed,
-            dice,
-            zero_method="wilcox",
-            correction=False,
-            alternative="two-sided",
-            method="auto",
-        )
-
-        statistic = float(
-            result.statistic
-        )
-
-        raw_p = float(
-            result.pvalue
-        )
-
-    difference_q25, difference_q75 = np.quantile(
-        differences,
-        [
-            0.25,
-            0.75,
-        ],
-    )
-
-    ratio_q25, ratio_q75 = np.quantile(
-        ratios,
-        [
-            0.25,
-            0.75,
-        ],
-    )
-
-    ci_low, ci_high = _paired_bootstrap_median_ci(
-        differences,
-        seed=bootstrap_seed,
-        replicates=bootstrap_replicates,
-    )
-
-    return {
-        "project":
-            project,
-
-        "n_pairs":
-            int(
-                len(
-                    paired_runtime
-                )
-            ),
-
-        "proposed_median_runtime":
-            float(
-                np.median(
-                    proposed
-                )
-            ),
-
-        "proposed_q25_runtime":
-            float(
-                np.quantile(
-                    proposed,
-                    0.25,
-                )
-            ),
-
-        "proposed_q75_runtime":
-            float(
-                np.quantile(
-                    proposed,
-                    0.75,
-                )
-            ),
-
-        "proposed_mean_runtime":
-            float(
-                np.mean(
-                    proposed
-                )
-            ),
-
-        "dice_median_runtime":
-            float(
-                np.median(
-                    dice
-                )
-            ),
-
-        "dice_q25_runtime":
-            float(
-                np.quantile(
-                    dice,
-                    0.25,
-                )
-            ),
-
-        "dice_q75_runtime":
-            float(
-                np.quantile(
-                    dice,
-                    0.75,
-                )
-            ),
-
-        "dice_mean_runtime":
-            float(
-                np.mean(
-                    dice
-                )
-            ),
-
-        "median_paired_difference_seconds":
-            float(
-                np.median(
-                    differences
-                )
-            ),
-
-        "paired_difference_q25":
-            float(
-                difference_q25
-            ),
-
-        "paired_difference_q75":
-            float(
-                difference_q75
-            ),
-
-        "median_difference_ci95_low":
-            ci_low,
-
-        "median_difference_ci95_high":
-            ci_high,
-
-        "median_runtime_ratio_proposed_over_dice":
-            float(
-                np.median(
-                    ratios
-                )
-            ),
-
-        "runtime_ratio_q25":
-            float(
-                ratio_q25
-            ),
-
-        "runtime_ratio_q75":
-            float(
-                ratio_q75
-            ),
-
-        "n_proposed_faster":
-            int(
-                np.sum(
-                    differences < 0
-                )
-            ),
-
-        "n_equal_runtime":
-            int(
-                np.sum(
-                    differences == 0
-                )
-            ),
-
-        "n_proposed_slower":
-            int(
-                np.sum(
-                    differences > 0
-                )
-            ),
-
-        "wilcoxon_statistic":
-            statistic,
-
-        "wilcoxon_raw_p":
-            raw_p,
-
-        "rank_biserial":
-            _matched_pairs_rank_biserial(
-                differences
-            ),
-
-        "bootstrap_seed":
-            int(
-                bootstrap_seed
-            ),
-
-        "bootstrap_replicates":
-            int(
-                bootstrap_replicates
-            ),
-    }
-
-
-
-def summarize_paired_runtime(
-    project_pairs,
-    bootstrap_seed=42,
-    bootstrap_replicates=100000,
-):
-    """Summarize frozen paired runtime outcomes across projects."""
-
-    if len(
-        project_pairs
-    ) == 0:
-        raise ValueError(
-            "project_pairs must contain at least one project."
-        )
-
-    rows = []
-
-    for project, paired_runtime in project_pairs.items():
-        rows.append(
-            _summarize_runtime_project(
-                project,
-                paired_runtime,
-                bootstrap_seed=bootstrap_seed,
-                bootstrap_replicates=bootstrap_replicates,
-            )
-        )
-
-    results = pd.DataFrame(
-        rows
-    )
-
-    results[
-        "holm_p_runtime_family"
-    ] = _holm_adjust(
-        results[
-            "wilcoxon_raw_p"
-        ].to_numpy(
-            dtype=float
-        )
-    )
-
-    results[
-        "holm_significant_0_05"
-    ] = (
-        results[
-            "holm_p_runtime_family"
-        ]
-        < 0.05
-    )
-
-    return results
+    return pd.DataFrame(rows)

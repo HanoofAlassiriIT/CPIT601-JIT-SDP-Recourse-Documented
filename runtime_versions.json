@@ -1,3 +1,4 @@
+
 {
   "clean_environment_install_tested": true,
   "decision": "ENVIRONMENT_SNAPSHOT_RECORDED",
@@ -9,12 +10,14 @@
     "pandas": "2.2.3",
     "raiutils": "0.4.2",
     "scikit-learn": "1.6.1",
-    "scipy": "1.16.3"
+    "scipy": "1.16.3",
+    "tqdm": "4.67.3",
+    "matplotlib": "3.10.0"
   },
   "python": {
     "implementation": "CPython",
-    "platform": "Linux-6.6.122+-x86_64-with-glibc2.39",
-    "version": "3.13.16"
+    "platform": "Linux-6.6.159+-x86_64-with-glibc2.39",
+    "version": "3.13.18"
   },
   "scientific_behavior_changed": false,
   "stage": "Runtime Environment Snapshot"

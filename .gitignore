@@ -37,3 +37,11 @@ local_assets/
 
 # Environment secrets
 .env
+
+
+# Locally generated research outputs
+runtime_assets/
+results/
+tables/
+reproduced_results_*/
+verified_results_*/
