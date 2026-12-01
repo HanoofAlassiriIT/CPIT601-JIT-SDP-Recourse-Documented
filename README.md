@@ -126,6 +126,16 @@ The quality comparison is conducted on shared-success commits using the median v
 
 Empirical plausibility calculations are implemented in [plausibility.py](src/cpit601_recourse/plausibility.py).
 
+The complete experimental pipeline is implemented in the following scripts:
+
+| Script | Purpose |
+| --- | --- |
+| [prepare_assets.py](scripts/prepare_assets.py) | Reconstruct the datasets, train the prediction models, and prepare the plausibility reference sets. |
+| [prepare_dice.py](scripts/prepare_dice.py) | Prepare the experiment datasets and create DiCE explainers. |
+| [run_experiments.py](scripts/run_experiments.py) | Execute all five experimental configurations on both projects. |
+| [regenerate_tables.py](scripts/regenerate_tables.py) | Regenerate the research results tables. |
+| [regenerate_figure.py](scripts/regenerate_figure.py) | Regenerate Figure 2 from the calculated coverage results. |
+
 ### 6.2. Research Question Implementation
 
 #### RQ1: Usable Recourse Coverage
@@ -179,6 +189,14 @@ Functions:
 - `_build_strict_to_extended_transition()`
 - `build_main_results_table()`
 
+Figure generation:
+`scripts/regenerate_figure.py`
+
+Functions:
+
+- `load_coverage_data()`
+- `generate_figure()`
+
 Manuscript: Section 5.3, Table 8, and Figure 2.
 
 ## 7. Conclusion and Future Work
@@ -199,36 +217,107 @@ The experimental configurations are located in:
 
 `src/cpit601_recourse/_data/configs/`
 
-### 8.2. Installation
+The dataset reconstruction settings are located in:
+
+`src/cpit601_recourse/_data/reconstruction_spec.json`
+
+### 8.2. Runtime Environment
+
+The experimental reproduction was performed using Python 3.13.18.
+
+The required package versions are defined in:
+
+- [requirements.txt](requirements.txt)
+- [pyproject.toml](pyproject.toml)
+- [runtime_versions.json](runtime_versions.json)
+
+Run the following commands from the repository root using a compatible Python 3.13 environment.
+
+### 8.3. Installation
 
 ```bash
 python -m pip install -e .
 ```
 
-### 8.3. Data and Model Preparation
+### 8.4. Data and Model Reconstruction
+
+Reconstruct the datasets, prediction models, and empirical plausibility reference sets:
 
 ```bash
 python scripts/prepare_assets.py --output-dir runtime_assets
 ```
 
-Set `CPIT601_RUNTIME_ASSET_DIR` to the generated assets directory.
+This step reconstructs the required assets from the pinned upstream dataset source.
 
-### 8.4. Google Colab Demonstration
+The prediction models and plausibility reference sets are prepared using the development data.
+
+No previously generated prediction models or experimental results are required.
+
+### 8.5. Complete Experimental Execution
+
+Run all experimental configurations on OpenStack and Qt:
+
+```bash
+python scripts/run_experiments.py --asset-dir runtime_assets --output-dir results
+```
+
+The output directory must not already exist.
+
+The experiment runner selects true-positive commits from the held-out test sets, generates counterfactual candidates, and evaluates them using the unified evaluator.
+
+For DiCE-All, the input preparation preserves the CSV serialization and loading behavior used during result reproduction. A fresh DiCE explainer is also created for this configuration.
+
+The experimental configurations, prediction models, and evaluation criteria remain fixed during counterfactual generation.
+
+The generated results are organized into five directories:
+
+- `Step_01_Proposed_Strict`
+- `Step_02_DiCE_Strict`
+- `Step_03_DiCE_All`
+- `Step_04_DiCE_Extended`
+- `Step_05_Proposed_Extended`
+
+Each directory contains commit-level and counterfactual-level results for both projects.
+
+### 8.6. Research Tables
+
+Regenerate the research tables from the newly generated experiment outputs:
+
+```bash
+python scripts/regenerate_tables.py --r-root results --output-dir results/tables
+```
+
+| Output | Research Reference |
+| --- | --- |
+| `main_results.csv` | Main experimental results |
+| `primary_paired_coverage.csv` | RQ1 and Table 6 |
+| `primary_paired_quality.csv` | RQ2 and Table 7 |
+| `strict_to_extended_summary.csv` | RQ3 and Table 8, with DiCE-All coverage from `main_results.csv` |
+
+Four additional CSV files provide commit-level transition results for the Strict and Extended configurations.
+
+### 8.7. Figure 2
+
+Regenerate Figure 2 using the calculated coverage results:
+
+```bash
+python scripts/regenerate_figure.py --tables-dir results/tables --output results/tables/Figure_2.png
+```
+
+The plotted values are read directly from the regenerated results table.
+
+### 8.8. Google Colab Demonstration
+
+The interactive demonstration notebook is available at:
 
 [CPIT601_Demo.ipynb](notebooks/CPIT601_Demo.ipynb)
 
-### 8.5. Experimental Results Analysis
+### 8.9. Data Availability and Redistribution
 
-The table generation script requires the original experimental CSV result files.
+The underlying datasets are obtained from the PyExplainer replication package.
 
-```bash
-python scripts/regenerate_tables.py --r-root results --output-dir tables
-```
+The required runtime assets are reconstructed locally rather than redistributed with this repository.
 
-The results directory contains the following experiment folders:
+See [DATA_RIGHTS.md](DATA_RIGHTS.md) for the current dataset redistribution policy.
 
-- Step_01_Proposed_Strict
-- Step_02_DiCE_Strict
-- Step_03_DiCE_All
-- Step_04_DiCE_Extended
-- Step_05_Proposed_Extended
+Generated datasets, model assets, and data-derived experimental outputs should be kept locally unless the relevant redistribution rights have been verified.
