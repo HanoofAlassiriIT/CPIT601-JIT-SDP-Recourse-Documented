@@ -1,100 +1,164 @@
-# CPIT 601 Reusable Recourse Package
 
-## Project
+# CPIT 601 Research Project
 
-**Feasibility-Aware Counterfactual Recourse for
-Just-in-Time Software Defect Prediction (JIT-SDP)**
+## Research Title
 
-## Current status
+Feasibility-Aware Counterfactual Recourse for
+Just-in-Time Software Defect Prediction (JIT-SDP)
 
-This repository is the reproducibility package for the **CPIT601 Release**.
+## Project Overview
 
-The scientific method and experimental configuration are frozen, and the reusable implementation has passed the permanent regression and reconstruction tests.
+This project evaluates a counterfactual recourse method
+for defective commits in OpenStack and Qt.
 
-## Quick Start
+The proposed method uses real clean development commits,
+intervention masks, empirical plausibility, and a unified
+evaluation process.
 
-1. Install: `python -m pip install -e .`
-2. Prepare runtime assets: `python scripts/prepare_assets.py --output-dir runtime_assets`
-3. Set `CPIT601_RUNTIME_ASSET_DIR` to the generated `runtime_assets` directory.
-4. Run `python -m pytest -q` to verify the installation.
+DiCE is used as the baseline method.
 
-## Frozen scientific configuration
+## Datasets
 
-The package contains byte-identical copies of:
+The OpenStack and Qt datasets are obtained from PyExplainer:
 
-- `configs/final_config.json`
-- `configs/validation_config.json`
+https://github.com/awsm-research/PyExplainer
 
-Their provenance and hashes are recorded in:
+## Research Methodology
 
-- `configs/config_provenance.json`
+| Step | Description | File |
+| --- | --- | --- |
+| 01 | Data preparation and model training | scripts/prepare_assets.py |
+| 02 | Model and asset loading | predictor.py |
+| 03 | Recourse process | api.py |
+| 04A | Proposed counterfactual generation | proposed.py |
+| 04B | DiCE counterfactual generation | dice_baseline.py |
+| 05 | Unified evaluation | evaluation.py |
 
-The frozen configuration must not be changed as a consequence of
-held-out/Test outcomes.
+The empirical plausibility calculations are implemented
+in `plausibility.py`.
 
-## Scientific boundary
+The source modules are located in
+`src/cpit601_recourse/`.
 
-The final package will preserve the frozen research behavior:
+## Research Questions
 
-- fixed JIT defect predictor;
-- developer-controllable intervention masks;
-- real clean Development commits as the empirical reference;
-- empirical plausibility checking;
-- semantic-validity checking;
-- independent verification of the class flip;
-- frozen candidate ranking;
-- structured top-k recourse output.
+### RQ1: Usable Commit Coverage
 
-Empirical plausibility is **not causal feasibility**.
+Compare Proposed-Strict and DiCE-Strict.
 
-The package does not claim that changing a metric guarantees a
-specific real-world code edit or defect-prevention outcome.
+Start:
+`scripts/regenerate_tables.py`
 
-## Reproducibility rule
+Function:
+`build_primary_paired_coverage_table()`
 
-Refactoring is allowed only when it does not alter scientific behavior.
+Next:
+`statistics.py`
 
-Before this package is considered complete, it must demonstrate
-package/notebook parity and clean-environment reproducibility.
+Function:
+`summarize_paired_binary_outcome()`
 
-## Installation status
+Manuscript: Section 5.1, Table 6.
 
-A clean-environment installation has **not yet been tested**.
+### RQ2: Recourse Quality
 
-## Usage status
+Compare the quality of the highest-ranked usable
+counterfactuals on shared-success commits.
 
-The stable public inference API and CLI are available.
+Start:
+`scripts/regenerate_tables.py`
 
-Python API: from cpit601_recourse import run_recourse
+Function:
+`build_primary_paired_quality_table()`
 
-The run_recourse(...) function accepts one validated commit row with explicit project, method, and configuration selection.
+Next:
+`statistics.py`
 
-DiCE inference requires an explicitly supplied compatible dice_explainer. No hidden checkpoint path is used.
+Functions:
+- `build_both_success_quality_pairs()`
+- `summarize_paired_quality()`
 
-CLI: scripts/run_recourse.py
+Manuscript: Section 5.2, Table 7.
 
-For DiCE, provide --dice-explainer <path>. The --query-position argument is the zero-based position used by the frozen per-query seed rule.
+### RQ3: Intervention Masks
 
-Clean-environment installation and smoke verification remain pending and are handled separately in the reproducibility closure stage.
+Evaluate coverage under different intervention settings.
 
-## Data provenance
+Intervention features:
+`evaluation.py`
 
-Runtime assets are reconstructed from the official PyExplainer repository pinned to commit:
+Function:
+`get_allowed_features()`
 
-`5df12399933d1faf2b28ba8f985cc7b3725d31c2`
+Results analysis:
+`scripts/regenerate_tables.py`
 
-The source CSV files are verified by SHA256 before reconstruction.
+Functions:
+- `build_strict_to_extended_tables()`
+- `_build_strict_to_extended_transition()`
+- `build_main_results_table()`
 
-## Supervisor Demo
+Manuscript: Section 5.3, Table 8 and Figure 2.
 
-Open `notebooks/CPIT601_Demo.ipynb` in Google Colab and run all cells from top to bottom.
+## Scientific Configuration
 
-The demo automatically installs the package, reconstructs the verified runtime assets, and runs a real OpenStack counterfactual-recourse example.
+The research settings are located in:
 
-## Journal development branch
+`src/cpit601_recourse/_data/configs/`
 
-The `journal-v1` branch extends the frozen `CPIT601-v1.0` research artifact for journal preparation.
+- `final_config.json`
+- `validation_config.json`
 
-The scientific core remains frozen. Journal-specific work may add documentation, analyses, figures, and reproducibility materials without retuning the held-out Test configuration.
+The held-out test results are not used to adjust
+the research settings.
 
-The corresponding journal release will receive a separate version tag after final verification.
+## Installation
+
+Python 3.13 is required.
+
+```bash
+python -m pip install -e .
+```
+
+## Prepare the Models and Assets
+
+```bash
+python scripts/prepare_assets.py --output-dir runtime_assets
+```
+
+Set the environment variable
+`CPIT601_RUNTIME_ASSET_DIR` to the generated
+`runtime_assets` directory.
+
+## Google Colab Demo
+
+Open:
+
+`notebooks/CPIT601_Demo.ipynb`
+
+Run the cells from top to bottom.
+
+The notebook demonstrates the Proposed-Strict
+recourse process for one OpenStack commit.
+
+## Regenerate Research Tables
+
+The table generation script requires the original
+experimental CSV result files.
+
+```bash
+python scripts/regenerate_tables.py --r-root results --output-dir tables
+```
+
+The results directory must contain:
+
+- Step_01_Proposed_Strict
+- Step_02_DiCE_Strict
+- Step_03_DiCE_All
+- Step_04_DiCE_Extended
+- Step_05_Proposed_Extended
+
+## Research Limitation
+
+Empirical plausibility and metric-level actionability
+do not guarantee actual code-level feasibility.
