@@ -6,3 +6,5 @@ imbalanced-learn==0.14.2
 joblib==1.6.0
 dice-ml==0.12
 raiutils==0.4.2
+tqdm==4.67.3
+matplotlib==3.10.0
