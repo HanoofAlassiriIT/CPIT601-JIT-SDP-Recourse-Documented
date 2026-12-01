@@ -1,6 +1,6 @@
 
 {
-  "clean_environment_install_tested": false,
+  "clean_environment_install_tested": true,
   "decision": "ENVIRONMENT_SNAPSHOT_RECORDED",
   "packages": {
     "dice-ml": "0.12",
