@@ -232,7 +232,7 @@ def evaluate_actionability(
     rtol: float = 1e-6,
     atol: float = 1e-8,
 ) -> dict[str, object]:
-"""Compute changed-feature and mask-based actionability diagnostics."""
+    """Compute changed-feature and mask-based actionability diagnostics."""
 
     # تحديد الخصائص التي تغيرت فعليًا بين السجل الأصلي والاقتراح.
     # Find the features that changed between the original commit and the candidate.
