@@ -306,11 +306,23 @@ python scripts/regenerate_figure.py --tables-dir results/tables --output results
 
 The plotted values are read directly from the regenerated results table.
 
-### 8.8. Google Colab Demonstration
 
-The interactive demonstration notebook is available at:
+### 8.8. Google Colab Notebooks
 
-[CPIT601_Demo.ipynb](notebooks/CPIT601_Demo.ipynb)
+Three Google Colab notebooks are provided to support the demonstration, analysis, and reproduction of the research experiments.
+
+| Notebook | Purpose |
+| --- | --- |
+| [CPIT601_Demo.ipynb](notebooks/CPIT601_Demo.ipynb) | Demonstrate the proposed method and DiCE on a single commit. |
+| [CPIT601_Results.ipynb](notebooks/CPIT601_Results.ipynb) | Regenerate the research tables and Figure 2 from raw experiment outputs. |
+| [CPIT601_Experiments.ipynb](notebooks/CPIT601_Experiments.ipynb) | Reproduce the complete experimental pipeline from scratch. |
+
+The notebooks use an isolated Python environment with the required package versions.
+
+The complete experimental notebook reconstructs the prediction models and reference data, executes all experimental configurations, regenerates the research tables and Figure 2, and checks the reproduced results against the reported manuscript values.
+
+Previously generated models and experimental results are not required for the complete experimental reproduction.
+
 
 ### 8.9. Data Availability and Redistribution
 
